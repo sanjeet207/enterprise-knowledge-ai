@@ -5,6 +5,7 @@ from app import config
 from app.schemas import TokenResponse
 from app.services.ratelimit import SlidingWindow
 from app.security import authenticate, create_access_token, get_current_user
+from app.services import users
 from app.services.users import User
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -25,6 +26,13 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
             headers={"WWW-Authenticate": "Bearer"},
         )
     return TokenResponse(access_token=create_access_token(user.id))
+
+
+@router.post("/logout")
+def logout(user: User = Depends(get_current_user)):
+    """End every session of this person: tokens issued before now stop working."""
+    users.revoke_tokens(user.id)
+    return {"status": "signed out"}
 
 
 @router.get("/me")

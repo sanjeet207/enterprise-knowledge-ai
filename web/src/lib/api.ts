@@ -11,6 +11,11 @@ export function setToken(value: string | null): void {
   token = value
   try { if (value) sessionStorage.setItem(KEY, value); else sessionStorage.removeItem(KEY) } catch { /* storage may be blocked */ }
 }
+export async function logoutOnServer(): Promise<void> {
+  // Ends every session of this person on the server. A failure must not keep them signed in here.
+  try { if (token) await fetch('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }) } catch { /* offline */ }
+  setToken(null)
+}
 export function setExpiredHandler(fn: () => void): void { onExpired = fn }
 
 export async function api(path: string, opts: RequestInit = {}): Promise<Response> {

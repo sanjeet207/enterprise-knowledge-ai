@@ -78,6 +78,20 @@ def clear_failures(user_id: str) -> None:
         conn.execute("UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = %s", (user_id,))
 
 
+def tokens_revoked(user_id: str, issued_at: int) -> bool:
+    """True when this person signed out, or had a password reset, after the token was issued (whole seconds)."""
+    with _connect() as conn:
+        row = conn.execute("SELECT 1 FROM users WHERE id = %s AND tokens_valid_after IS NOT NULL "
+                           "AND date_trunc('second', tokens_valid_after) > to_timestamp(%s)", (user_id, issued_at)).fetchone()
+    return row is not None
+
+
+def revoke_tokens(user_id: str) -> None:
+    """Every token issued before now stops working."""
+    with _connect() as conn:
+        conn.execute("UPDATE users SET tokens_valid_after = now() WHERE id = %s", (user_id,))
+
+
 def get_by_sso(issuer: str, subject: str) -> Optional[User]:
     with _connect() as conn:
         row = conn.execute(f"SELECT {_COLUMNS} FROM users WHERE sso_issuer = %s AND sso_sub = %s", (issuer, subject)).fetchone()

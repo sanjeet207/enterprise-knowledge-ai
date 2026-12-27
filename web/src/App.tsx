@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLoad } from './lib/hooks'
-import { api, getJson, loadToken, setExpiredHandler, setToken } from './lib/api'
+import { api, getJson, loadToken, logoutOnServer, setExpiredHandler, setToken } from './lib/api'
 import { LEVELS, type Me } from './lib/types'
 import { Clearance } from './components/Bits'
 import Login from './pages/Login'
@@ -97,7 +97,7 @@ export default function App() {
           <Clearance level={me.level} />
           <span className="clearance-label">Reads documents up to level {me.level}</span>
           <button className="link" onClick={downloadMyData}>Download my data</button>
-          <button className="link" onClick={signOut}>Sign out</button>
+          <button className="link" onClick={() => { void logoutOnServer().then(signOut) }}>Sign out</button>
         </div>
       </header>
       <main className="main">

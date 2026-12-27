@@ -178,9 +178,12 @@ def update_user(tenant_id: str, user_id: str, changes: Dict[str, Any]) -> bool:
     if "password" in changes:
         sets.append("password_hash = %s")
         values.append(hash_password(changes["password"]))
+        sets.append("tokens_valid_after = now()")  # a reset ends the old sessions
     if "password" in changes or changes.get("is_active"):
         sets.append("failed_logins = 0")
         sets.append("locked_until = NULL")
+    if changes.get("is_active") is False:
+        sets.append("tokens_valid_after = now()")
     if not sets:
         return False
     with _connect() as conn:

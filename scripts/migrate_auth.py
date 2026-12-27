@@ -10,6 +10,7 @@ STATEMENTS = [
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_issuer TEXT",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_sub TEXT",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS tokens_valid_after TIMESTAMPTZ",
     "CREATE UNIQUE INDEX IF NOT EXISTS users_sso_idx ON users (sso_issuer, sso_sub) WHERE sso_sub IS NOT NULL",
     # Never delete accounts silently: stop and ask for a manual fix if two accounts share an email (ignoring case).
     "DO $$ BEGIN IF EXISTS (SELECT 1 FROM users GROUP BY lower(email) HAVING COUNT(*) > 1) THEN "

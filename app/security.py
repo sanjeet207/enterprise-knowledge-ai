@@ -65,10 +65,11 @@ def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
     try:
         payload = jwt.decode(token, config.JWT_SECRET, algorithms=[config.JWT_ALGORITHM])
         user_id = str(uuid.UUID(payload["sub"]))
-    except (jwt.PyJWTError, KeyError, ValueError):
+        issued_at = int(payload["iat"])
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         raise credentials_error
     user = users.get_by_id(user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or users.tokens_revoked(user_id, issued_at):
         raise credentials_error
     return user
 
