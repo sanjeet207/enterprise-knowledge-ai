@@ -1,7 +1,7 @@
 # Enterprise Knowledge AI Platform: API image.
 # The language model (Ollama) is not inside this image; the app reaches it over OLLAMA_URL.
 # Stage 1: build the React interface. vite.config.ts writes the result to ../app/static.
-FROM node:22-slim AS web
+FROM node:26-slim AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
