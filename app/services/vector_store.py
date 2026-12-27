@@ -165,10 +165,10 @@ class VectorStoreService:
             FULL OUTER JOIN text_search t ON v.child_id = t.child_id
         )
         SELECT p.id, p.document_id, p.content AS parent_content, p.metadata,
-               MAX(f.rrf_score) AS score
+               MAX(f.rrf_score) AS score, p.classification_level, p.engagement_id
         FROM fused_scores f
         JOIN parent_chunks p ON f.parent_id = p.id
-        GROUP BY p.id, p.document_id, p.content, p.metadata
+        GROUP BY p.id, p.document_id, p.content, p.metadata, p.classification_level, p.engagement_id
         ORDER BY score DESC
         LIMIT %s;
         """
@@ -198,6 +198,8 @@ class VectorStoreService:
                 "parent_content": r[2],
                 "metadata": r[3],
                 "rrf_score": float(r[4]),
+                "classification_level": r[5],
+                "engagement_id": str(r[6]) if r[6] else None,
             }
             for r in rows
         ]

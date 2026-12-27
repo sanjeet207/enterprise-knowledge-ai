@@ -26,3 +26,11 @@ def test_development_never_blocks():
 
 def test_production_with_real_accounts_starts():
     assert g.check("Production", False, ["a@company.com"]) == []
+
+
+def test_production_hosted_model_needs_an_explicit_level_limit():
+    with pytest.raises(g.HostedLimitNotSet):
+        g.check_hosted_limit("production", "groq", False)
+    g.check_hosted_limit("production", "groq", True)
+    g.check_hosted_limit("production", "ollama", False)
+    g.check_hosted_limit("development", "groq", False)

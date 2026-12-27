@@ -4,7 +4,7 @@ import uuid
 from typing import Optional
 
 from app import config
-from app.services import admin, content_scan, versions
+from app.services import admin, content_scan, egress, versions
 from app.services.chunker import HierarchicalChunker
 from app.services.users import User
 from app.services.vector_store import VectorStoreService
@@ -80,7 +80,10 @@ def index_document(user: User, document_id: str, title: str, content: str, level
     # administrator to read (with the quoted sentence), not thrown away: a false alarm costs a review, not a lost document.
     review_note = None
     if config.INSPECT_UPLOADS:
-        reason = inspect_text(content)
+        if egress.allowed(level, engagement_id):
+            reason = inspect_text(content)
+        else:  # the reviewer model would send the whole document to a hosted provider: a person reads it instead
+            reason = "this document is too sensitive to send to a hosted model, so a person must read it before it goes live"
         if reason:
             status = "pending"
             review_note = f"Held for review: {reason}"

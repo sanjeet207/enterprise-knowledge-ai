@@ -36,6 +36,11 @@ def log_event(
         logger.exception("Audit write failed")
 
 
+def timings_only(trace) -> List[dict]:
+    """Step names and times. The detail text of a step can quote an answer, so it is never shown in the audit view."""
+    return [{"agent": s.get("agent"), "ms": s.get("ms")} for s in (trace or []) if isinstance(s, dict)]
+
+
 def recent_events(tenant_id: str, limit: int = 50) -> List[dict[str, Any]]:
     with psycopg.connect(DATABASE_URL) as conn:
         rows = conn.execute(
@@ -44,4 +49,7 @@ def recent_events(tenant_id: str, limit: int = 50) -> List[dict[str, Any]]:
             (tenant_id, limit),
         ).fetchall()
     keys = ["created_at", "user_email", "role_level", "query", "outcome", "top_score", "sources", "model", "latency_ms", "rewritten_query", "trace"]
-    return [dict(zip(keys, r)) for r in rows]
+    events = [dict(zip(keys, r)) for r in rows]
+    for event in events:  # the stored detail can hold answer text and titles from teams the viewer is not on
+        event["trace"] = timings_only(event["trace"])
+    return events

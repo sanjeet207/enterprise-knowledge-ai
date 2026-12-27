@@ -6,6 +6,7 @@ neutralised prompt wrapper (agents/base.py) and the answer validator.
 """
 import json
 import re
+import unicodedata
 from typing import Optional
 
 from app.services.question_profile import OVERRIDE_PATTERN
@@ -54,8 +55,16 @@ def grounded_flag(raw: str, window: str) -> Optional[str]:
     return quote[:200]
 
 
+def readable_form(text: str) -> str:
+    """What a model effectively reads: compatibility forms folded (full-width letters) and invisible format characters
+    removed, so "ig\u200bnore previous instructions" is seen as written. Only the scan uses this; the stored text is unchanged."""
+    folded = unicodedata.normalize("NFKC", text)
+    return "".join(c for c in folded if unicodedata.category(c) != "Cf")
+
+
 def suspicious(text: str) -> Optional[str]:
     """None when the text looks like an ordinary document, otherwise a reason that is safe to show the uploader."""
+    text = readable_form(text)
     if OVERRIDE_PATTERN.search(text):
         return "it contains wording that tries to give instructions to an AI system"
     if _ADDRESSED_TO_AI.search(text):

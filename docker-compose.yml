@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: app_dev_password
       POSTGRES_DB: knowledge
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -35,8 +35,10 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      HOSTED_LLM_MAX_LEVEL: ${HOSTED_LLM_MAX_LEVEL:-1}
+      HOSTED_LLM_ALLOW_TEAM_DOCS: ${HOSTED_LLM_ALLOW_TEAM_DOCS:-false}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
 volumes:
   pgdata:

@@ -33,6 +33,18 @@ def check(app_env: str, allow_demo: bool, emails: list[str]) -> list[str]:
     return found
 
 
+class HostedLimitNotSet(RuntimeError):
+    pass
+
+
+def check_hosted_limit(app_env: str, provider: str, limit_is_set: bool) -> None:
+    """Production with a hosted model must choose, on purpose, which reading levels may be sent to it."""
+    if app_env.strip().lower() == "production" and provider in ("anthropic", "groq", "openai") and not limit_is_set:
+        raise HostedLimitNotSet(
+            f"LLM_PROVIDER={provider} sends document text to a third party. Set HOSTED_LLM_MAX_LEVEL (0-4) explicitly "
+            "to say which reading levels may be sent.")
+
+
 def check_database(database_url: str, app_env: str, allow_demo: bool) -> list[str]:
     if app_env.strip().lower() != "production":
         return []

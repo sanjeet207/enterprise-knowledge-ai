@@ -81,7 +81,7 @@ generic one), so it tells an attacker nothing about which documents exist. This 
   miss rate against a determined, unseen attacker is unknown.
 - The claim validator is a model check, not a proof, and a poisoned source can pass it if the source itself contains the
   instruction.
-- Account lockout can lock someone else out; there is no per-address throttle; the question rate limiter is per process (the lockout count is stored in the database).
+- Account lockout can lock someone else out; sign-in is throttled per network address (`LOGIN_RATE_PER_MINUTE`, in memory, so per process); the question rate limiter is per process (the lockout count is stored in the database).
 - Administrators publish without a second approver (non-administrator uploads do wait for approval).
 - SSO is implemented (authorization code flow with PKCE, state, nonce, signature, issuer, audience and expiry checks)
   and can map directory groups to levels (`OIDC_GROUP_LEVELS`, see docs/SSO.md), but none of it has been tested against a live identity provider.

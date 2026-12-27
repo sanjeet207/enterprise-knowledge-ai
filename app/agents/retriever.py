@@ -4,6 +4,7 @@ Tenant, clearance level and engagement-team membership are applied inside the SQ
 ever receives a passage the user is not allowed to see.
 """
 from app import tracing
+from app.services import egress
 from app.services.reranker import rerank_passages
 
 NAME = "retriever"
@@ -21,6 +22,7 @@ class Retriever:
                 query=search_text, top_k=CANDIDATES,
             )
             sp.set(candidates=len(hits))
+        hits = egress.filter_hits(hits)  # a hosted model never reads a passage above the allowed level
         if not hits:
             return []
         with tracing.span("retrieval.rerank", candidates=len(hits)) as sp:

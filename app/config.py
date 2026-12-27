@@ -46,6 +46,8 @@ INSIGHTS_EXCLUDE_PREFIXES = tuple(p.strip().lower() for p in os.getenv("INSIGHTS
 
 # Questions one person may ask per minute (protects the model and the budget).
 CHAT_RATE_PER_MINUTE = int(os.getenv("CHAT_RATE_PER_MINUTE", "20"))
+# Sign-in attempts per minute from one network address (behind a proxy this is the proxy: set the limit to suit).
+LOGIN_RATE_PER_MINUTE = int(os.getenv("LOGIN_RATE_PER_MINUTE", "30"))
 
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "local").lower()  # local | ollama
@@ -143,10 +145,15 @@ INGEST_WORKER_ENABLED = os.getenv("INGEST_WORKER_ENABLED", "true").lower() in ("
 ADMIN_MAX_GRANT_LEVEL = max(1, min(4, int(os.getenv("ADMIN_MAX_GRANT_LEVEL", "2"))))
 
 # The interactive API documentation (/docs) is handy locally. Switch it off in production.
-API_DOCS_ENABLED = os.getenv("API_DOCS_ENABLED", "true").lower() in ("1", "true", "yes")
+# The API documentation pages are on for development and off in production unless API_DOCS_ENABLED says otherwise.
+API_DOCS_ENABLED = os.getenv("API_DOCS_ENABLED", "false" if os.getenv("APP_ENV", "").strip().lower() == "production" else "true").lower() in ("1", "true", "yes")
 
 # A reviewer model reads each upload for instructions aimed at the assistant (indirect prompt injection).
 INSPECT_UPLOADS = os.getenv("INSPECT_UPLOADS", "true").lower() in ("1", "true", "yes")
+# With a hosted model (anthropic, groq, openai) every passage the model reads leaves your network. Only documents at or
+# below this reading level, and (unless allowed) outside any engagement team, may be sent. Local Ollama is not limited.
+HOSTED_LLM_MAX_LEVEL = max(0, min(4, int(os.getenv("HOSTED_LLM_MAX_LEVEL", "1"))))
+HOSTED_LLM_ALLOW_TEAM_DOCS = os.getenv("HOSTED_LLM_ALLOW_TEAM_DOCS", "false").lower() in ("1", "true", "yes")
 
 # Deployment mode. "production" makes the server refuse to start while demo accounts exist, unless ALLOW_DEMO_DATA=1.
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()

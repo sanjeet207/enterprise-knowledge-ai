@@ -9,7 +9,7 @@ from app import config
 from app.schemas import IngestRequest
 from app.security import get_current_user
 from app.agents import comparer
-from app.services import admin, compare, extract, ingest, jobs, upload_policy, users, validation, versions
+from app.services import admin, compare, egress, extract, ingest, jobs, upload_policy, users, validation, versions
 from app.services.llm import LLMUnavailable
 from app.services.users import User
 
@@ -195,7 +195,11 @@ async def compare_documents(body: CompareRequest, user: User = Depends(get_curre
         raise HTTPException(status_code=404, detail="Document not found")
     result = compare.diff(a["text"], b["text"])
     summary, note = None, None
-    if result["changes"]:
+    metas = [versions.info(user.tenant_id, str(d)) or {} for d in (body.document_a, body.document_b)]
+    may_summarise = all(egress.allowed(m.get("level"), m.get("engagement_id")) for m in metas)
+    if result["changes"] and not may_summarise:
+        note = "A written summary is switched off for documents this sensitive while a hosted model is in use. The list of changes below is complete."
+    elif result["changes"]:
         try:
             summary = await comparer.run(result["changes"])
         except LLMUnavailable:
