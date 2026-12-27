@@ -14,3 +14,9 @@ updates:
   - package-ecosystem: docker
     directory: "/"
     schedule: {interval: weekly}
+    # Python stays on 3.12 until the machine-learning packages publish wheels for a newer one; Node on its current LTS.
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
