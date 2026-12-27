@@ -56,7 +56,7 @@ rich-toolkit==0.20.5
 safetensors==0.8.0
 scikit-learn==1.9.1
 scipy==1.18.1
-sentence-transformers==6.1.0
+sentence-transformers==6.3.0
 setuptools==84.1.0
 shellingham==1.5.4
 starlette==1.11.2
