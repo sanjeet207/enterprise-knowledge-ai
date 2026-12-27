@@ -2,6 +2,7 @@
 import uuid
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+from app import db
 import psycopg
 from psycopg.types.json import Jsonb
 
@@ -10,7 +11,7 @@ from app.services.users import User
 
 
 def _connect() -> psycopg.Connection:
-    return psycopg.connect(DATABASE_URL)
+    return db.connect()
 
 
 def owns(user: User, conversation_id: str) -> bool:

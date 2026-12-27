@@ -9,6 +9,7 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional
 
+from app import db
 import psycopg
 from psycopg.types.json import Jsonb
 
@@ -23,7 +24,7 @@ COLUMNS = ("id, user_id, document_id, title, status, attempts, error, error_stat
 
 
 def _connect() -> psycopg.Connection:
-    return psycopg.connect(config.DATABASE_URL)
+    return db.connect()
 
 
 def _view(row) -> Dict[str, Any]:

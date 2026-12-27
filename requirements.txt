@@ -39,6 +39,7 @@ pgvector==0.5.1
 protobuf==7.36.2
 psycopg==3.3.6
 psycopg-binary==3.3.6
+psycopg-pool>=3.2,<4  # only used when DB_POOL_MAX is above 0
 pypdf==5.9.0
 pydantic==2.7.1
 pydantic_core==2.18.2

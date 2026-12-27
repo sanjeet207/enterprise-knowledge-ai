@@ -1,6 +1,7 @@
 """Document versions: finding a document's history and reading text under the caller's own access rules."""
 from typing import Any, Dict, List, Optional
 
+from app import db
 import psycopg
 
 from app.config import DATABASE_URL
@@ -14,7 +15,7 @@ ACCESS_CLAUSE = ("tenant_id = %s AND classification_level <= %s "
 
 
 def _connect() -> psycopg.Connection:
-    return psycopg.connect(DATABASE_URL)
+    return db.connect()
 
 
 def info(tenant_id: str, document_id: str) -> Optional[Dict[str, Any]]:

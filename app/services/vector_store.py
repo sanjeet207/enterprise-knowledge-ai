@@ -1,15 +1,18 @@
+from contextlib import contextmanager
 from typing import Any, Dict, List
 import psycopg
+from app import db
 from pgvector.psycopg import register_vector
 from psycopg.types.json import Jsonb
 from app.config import DATABASE_URL, EMBEDDING_DIM
 from app.services.embedder import embed_texts
 
 class VectorStoreService:
-    def _connect(self) -> psycopg.Connection:
-        conn = psycopg.connect(DATABASE_URL)
-        register_vector(conn)
-        return conn
+    @contextmanager
+    def _connect(self):
+        with db.connect() as conn:
+            register_vector(conn)
+            yield conn
 
     def init_schema(self) -> None:
         with psycopg.connect(DATABASE_URL) as conn:

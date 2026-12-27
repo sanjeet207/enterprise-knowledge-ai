@@ -4,6 +4,7 @@ import csv
 import io
 from typing import Any, Dict, Iterable, List
 
+from app import db
 import psycopg
 
 from app.config import DATABASE_URL
@@ -30,7 +31,7 @@ def to_csv(rows: Iterable[Dict[str, Any]]) -> str:
 
 
 def fetch(tenant_id: str, days: int) -> List[Dict[str, Any]]:
-    with psycopg.connect(DATABASE_URL) as conn:
+    with db.connect() as conn:
         rows = conn.execute(
             f"SELECT {', '.join(COLUMNS)} FROM audit_log WHERE tenant_id = %s "
             "AND created_at >= now() - make_interval(days => %s) ORDER BY created_at DESC LIMIT %s",

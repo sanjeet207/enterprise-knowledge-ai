@@ -48,6 +48,8 @@ INSIGHTS_EXCLUDE_PREFIXES = tuple(p.strip().lower() for p in os.getenv("INSIGHTS
 CHAT_RATE_PER_MINUTE = int(os.getenv("CHAT_RATE_PER_MINUTE", "20"))
 # Sign-in attempts per minute from one network address (behind a proxy this is the proxy: set the limit to suit).
 LOGIN_RATE_PER_MINUTE = int(os.getenv("LOGIN_RATE_PER_MINUTE", "30"))
+# 0 = open a new database connection for every use (default). A number above 0 = share that many (needs psycopg-pool).
+DB_POOL_MAX = max(0, int(os.getenv("DB_POOL_MAX", "0")))
 
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "local").lower()  # local | ollama

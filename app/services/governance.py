@@ -1,6 +1,7 @@
 """Personal-data rights and retention: see your data, erase it, and remove old records automatically."""
 from typing import Any, Dict
 
+from app import db
 import psycopg
 
 from app.config import DATABASE_URL
@@ -12,7 +13,7 @@ ERASED = "[erased]"
 
 def export_user(user: User) -> Dict[str, Any]:
     """Everything the portal holds about this person, in one document."""
-    with psycopg.connect(DATABASE_URL) as conn:
+    with db.connect() as conn:
         convs = conn.execute("SELECT id, title, created_at FROM conversations WHERE user_id = %s ORDER BY created_at", (user.id,)).fetchall()
         msgs = conn.execute(
             "SELECT m.conversation_id, m.role, m.content, m.outcome, m.rating, m.feedback_comment, m.created_at, m.sources "
@@ -40,7 +41,7 @@ def export_user(user: User) -> Dict[str, Any]:
 def erase_user_data(user: User) -> Dict[str, int]:
     """Delete the person's conversations and scrub their words from the audit log.
     The audit rows stay (time, outcome, timing) so usage counts and accountability survive; the text does not."""
-    with psycopg.connect(DATABASE_URL) as conn:
+    with db.connect() as conn:
         convs = conn.execute("DELETE FROM conversations WHERE user_id = %s", (user.id,)).rowcount
         conn.execute("DELETE FROM research_reports WHERE user_id = %s", (user.id,))
         conn.execute("DELETE FROM ingest_jobs WHERE user_id = %s AND status <> 'processing'", (user.id,))
@@ -53,7 +54,7 @@ def erase_user_data(user: User) -> Dict[str, int]:
 
 def purge_old(retention_days: int) -> Dict[str, int]:
     """Remove audit rows and conversations older than the retention period."""
-    with psycopg.connect(DATABASE_URL) as conn:
+    with db.connect() as conn:
         audit = conn.execute("DELETE FROM audit_log WHERE created_at < now() - make_interval(days => %s)", (retention_days,)).rowcount
         convs = conn.execute("DELETE FROM conversations WHERE updated_at < now() - make_interval(days => %s)", (retention_days,)).rowcount
     return {"audit_rows_deleted": audit, "conversations_deleted": convs}

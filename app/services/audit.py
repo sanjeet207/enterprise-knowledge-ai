@@ -1,6 +1,7 @@
 import logging
 from typing import Any, List, Optional
 
+from app import db
 import psycopg
 from psycopg.types.json import Jsonb
 
@@ -24,7 +25,7 @@ def log_event(
 ) -> None:
     """Write one audit row. Best effort: a failure is logged but never breaks the request."""
     try:
-        with psycopg.connect(DATABASE_URL) as conn:
+        with db.connect() as conn:
             conn.execute(
                 "INSERT INTO audit_log (tenant_id, user_id, user_email, role_level, query, outcome, "
                 "top_score, sources, answer, model, latency_ms, rewritten_query, trace) "
@@ -42,7 +43,7 @@ def timings_only(trace) -> List[dict]:
 
 
 def recent_events(tenant_id: str, limit: int = 50) -> List[dict[str, Any]]:
-    with psycopg.connect(DATABASE_URL) as conn:
+    with db.connect() as conn:
         rows = conn.execute(
             "SELECT created_at, user_email, role_level, query, outcome, top_score, sources, model, latency_ms, rewritten_query, trace "
             "FROM audit_log WHERE tenant_id = %s ORDER BY created_at DESC LIMIT %s",

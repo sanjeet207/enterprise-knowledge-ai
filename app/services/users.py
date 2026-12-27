@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
+from app import db
 import psycopg
 
 from app.config import DATABASE_URL
@@ -20,7 +21,7 @@ class User:
 
 
 def _connect() -> psycopg.Connection:
-    return psycopg.connect(DATABASE_URL)
+    return db.connect()
 
 
 def _to_user(row) -> User:
