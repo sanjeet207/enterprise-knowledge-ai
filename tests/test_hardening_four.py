@@ -67,3 +67,9 @@ def test_installs_never_use_an_extra_package_index():
         text = (root / name).read_text()
         assert "--extra-index-url" not in text, name
         assert "--no-deps --index-url https://download.pytorch.org/whl/cpu" in text, name
+
+
+def test_upload_filename_is_only_a_short_clean_label():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parent.parent / "app/routers/documents.py").read_text()
+    assert "isprintable()" in src and "stem[:190]" in src

@@ -106,6 +106,10 @@ def upload_document(
         previous = {**found, "document_id": previous_id}
         title = title or found["title"]
     _authorize(user, level, team)
+    # The name is only a label. Keep the last path part, drop control characters, cap the length.
+    clean = "".join(ch for ch in (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1] if ch.isprintable())
+    stem, dot, ext = clean.rpartition(".")
+    file.filename = (stem[:190] + dot + ext[:10]) if dot else clean[:200]
     data = file.file.read(extract.MAX_BYTES + 1)
     try:
         text = extract.extract_text(file.filename or "", data)
