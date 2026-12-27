@@ -73,3 +73,13 @@ def test_upload_filename_is_only_a_short_clean_label():
     from pathlib import Path
     src = (Path(__file__).resolve().parent.parent / "app/routers/documents.py").read_text()
     assert "isprintable()" in src and "stem[:190]" in src
+
+
+def test_sign_in_limit_uses_the_proxy_recorded_address_only_when_trusted(monkeypatch):
+    from types import SimpleNamespace
+    from app.services.ratelimit import client_key
+    req = SimpleNamespace(headers={"x-forwarded-for": "6.6.6.6, 203.0.113.9"}, client=SimpleNamespace(host="10.0.0.2"))
+    monkeypatch.setattr(config, "TRUSTED_PROXY", False)
+    assert client_key(req) == "10.0.0.2"             # a caller cannot pick its own bucket
+    monkeypatch.setattr(config, "TRUSTED_PROXY", True)
+    assert client_key(req) == "203.0.113.9"          # the entry the proxy wrote, not the faked first one

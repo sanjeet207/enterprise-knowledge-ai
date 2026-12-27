@@ -3,7 +3,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app import config
 from app.schemas import TokenResponse
-from app.services.ratelimit import SlidingWindow
+from app.services.ratelimit import SlidingWindow, client_key
 from app.security import authenticate, create_access_token, get_current_user
 from app.services import users
 from app.services.users import User
@@ -14,7 +14,7 @@ login_limiter = SlidingWindow(config.LOGIN_RATE_PER_MINUTE)
 
 @router.post("/login", response_model=TokenResponse)
 def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
-    if not login_limiter.allow(request.client.host if request.client else "unknown"):
+    if not login_limiter.allow(client_key(request)):
         raise HTTPException(status_code=429, detail="Too many sign-in attempts. Please wait a minute.", headers={"Retry-After": "60"})
     if not config.PASSWORD_LOGIN_ENABLED:
         raise HTTPException(status_code=403, detail="Password sign-in is turned off. Use single sign-on.")
