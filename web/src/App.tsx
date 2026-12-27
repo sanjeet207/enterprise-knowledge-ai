@@ -11,6 +11,7 @@ import Admin from './pages/Admin'
 import Audit from './pages/Audit'
 import Quality from './pages/Quality'
 import Requests from './pages/Requests'
+import ChangePassword from './components/ChangePassword'
 
 // Single sign-on returns here with a session token (or an error flag) in the address fragment.
 // Read it once when the page loads, so React re-rendering can never lose it.
@@ -28,6 +29,7 @@ type Tab = 'chat' | 'requests' | 'research' | 'docs' | 'quality' | 'admin' | 'au
 
 export default function App() {
   const [me, setMe] = useState<Me | null>(null)
+  const [changing, setChanging] = useState(false)
   const [booting, setBooting] = useState(START.token !== null)
   const [tab, setTab] = useState<Tab>('chat')
 
@@ -97,10 +99,12 @@ export default function App() {
           <Clearance level={me.level} />
           <span className="clearance-label">Reads documents up to level {me.level}</span>
           <button className="link" onClick={downloadMyData}>Download my data</button>
+          <button className="link" onClick={() => setChanging(true)}>Change password</button>
           <button className="link" onClick={() => { void logoutOnServer().then(signOut) }}>Sign out</button>
         </div>
       </header>
       <main className="main">
+        {changing && <ChangePassword onClose={() => setChanging(false)} onChanged={() => { setChanging(false); signOut() }} />}
         {tab === 'chat' && <Chat me={me} />}
         {tab === 'research' && <Research />}
         {tab === 'requests' && <Requests />}
