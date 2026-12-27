@@ -101,6 +101,7 @@ class Identity:
     email: str
     groups: Tuple[str, ...] = ()
     groups_overage: bool = False
+    email_verified: Optional[bool] = None  # None: the provider did not say
 
 
 def identity_from_claims(claims: Dict[str, Any], **checks) -> Identity:
@@ -110,7 +111,8 @@ def identity_from_claims(claims: Dict[str, Any], **checks) -> Identity:
     raw = claims.get("groups")
     groups = tuple(str(g).strip().lower() for g in raw if str(g).strip()) if isinstance(raw, list) else ()
     overage = "groups" in (claims.get("_claim_names") or {})
-    return Identity(subject, email, groups, overage)
+    verified = claims.get("email_verified")
+    return Identity(subject, email, groups, overage, verified if isinstance(verified, bool) else None)
 
 
 def parse_group_map(text: str) -> Dict[str, int]:

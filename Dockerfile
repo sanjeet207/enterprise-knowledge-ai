@@ -22,7 +22,10 @@ WORKDIR /srv
 # Dependencies first, so this layer is cached until requirements.txt changes.
 # The extra index gives the CPU-only torch build (hundreds of MB smaller than the default one).
 COPY requirements.txt .
-RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+# torch alone comes from the CPU index (--no-deps); everything else comes from PyPI only. Mixing two indexes for the
+# whole file would let a same-named package on either one win (dependency confusion).
+RUN pip install --no-deps --index-url https://download.pytorch.org/whl/cpu "$(grep '^torch==' requirements.txt)" \
+ && pip install -r requirements.txt
 
 # Bake the embedding and reranker models into the image so the first question is not slowed by downloads.
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2'); from flashrank import Ranker; Ranker(model_name='ms-marco-MiniLM-L-12-v2', cache_dir='/opt/flashrank-cache')"

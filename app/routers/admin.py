@@ -83,6 +83,9 @@ def create_team(body: NewTeam, user: User = Depends(require_admin)):
 
 @router.post("/teams/{team_id}/members", status_code=201)
 def add_member(team_id: UUID, body: TeamMember, user: User = Depends(require_admin)):
+    if str(body.user_id) == str(user.id) and not config.ADMIN_SELF_ADD_TO_TEAMS:
+        admin.record(user, "team.self_add_refused", str(team_id), {})
+        raise HTTPException(status_code=403, detail="Ask another administrator to add you to a team")
     if not admin.add_member(user.tenant_id, str(team_id), str(body.user_id)):
         raise HTTPException(status_code=404, detail="Team or person not found in your company")
     admin.record(user, "team.add_member", str(team_id), {"user_id": str(body.user_id)})

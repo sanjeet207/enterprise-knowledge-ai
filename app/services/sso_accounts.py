@@ -22,6 +22,8 @@ def sign_in(identity: oidc_core.Identity) -> users.User:
     by_subject = users.get_by_sso(config.OIDC_ISSUER, identity.subject)
     by_email = users.get_unlinked_by_email(identity.email)
     user, first_time = oidc_core.choose_account(by_subject, by_email)
+    if user is not None and first_time and identity.email_verified is not True and not config.OIDC_LINK_UNVERIFIED_EMAIL:
+        raise oidc_core.OidcError("the provider did not confirm this email, so it cannot be linked to an existing account")
     created = False
     if user is None:
         if not (mapped and config.OIDC_AUTO_PROVISION and config.OIDC_PROVISION_TENANT):

@@ -37,3 +37,33 @@ def test_masking_can_be_switched_off(monkeypatch):
 
 def test_forwarded_proto_is_ignored_unless_trusted():
     assert config.TRUSTED_PROXY is False
+
+
+def test_sso_first_link_needs_a_verified_email_in_production(monkeypatch):
+    import pytest
+    from app.services import oidc_core, sso_accounts, users
+
+    class U:  # an existing, unlinked account
+        id = "u1"; tenant_id = "t1"; level = 1; is_admin = False; is_active = True; email = "a@corp.com"
+
+    monkeypatch.setattr(config, "OIDC_LINK_UNVERIFIED_EMAIL", False)
+    monkeypatch.setattr(config, "OIDC_GROUP_LEVELS", "")
+    monkeypatch.setattr(users, "get_by_sso", lambda i, s: None)
+    monkeypatch.setattr(users, "get_unlinked_by_email", lambda e: U())
+    with pytest.raises(oidc_core.OidcError):
+        sso_accounts.sign_in(oidc_core.Identity("sub1", "a@corp.com"))           # provider said nothing
+    with pytest.raises(oidc_core.OidcError):
+        sso_accounts.sign_in(oidc_core.Identity("sub1", "a@corp.com", (), False, False))
+    monkeypatch.setattr(users, "link_sso", lambda *a: True)
+    monkeypatch.setattr(sso_accounts.admin, "record", lambda *a, **k: None)
+    assert sso_accounts.sign_in(oidc_core.Identity("sub1", "a@corp.com", (), False, True)).id == "u1"
+
+
+def test_installs_never_use_an_extra_package_index():
+    """--extra-index-url lets a same-named package on either index win. torch alone comes from the CPU index."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    for name in ("Dockerfile", ".github/workflows/ci.yml"):
+        text = (root / name).read_text()
+        assert "--extra-index-url" not in text, name
+        assert "--no-deps --index-url https://download.pytorch.org/whl/cpu" in text, name
