@@ -9,7 +9,9 @@ cd "$(dirname "$0")/.."
 DB=knowledge
 SCRATCH=knowledge_restore_drill
 OUT=${1:-backups}
+umask 077   # a dump holds every document and question: readable by you only
 mkdir -p "$OUT"
+chmod 700 "$OUT"
 FILE="$OUT/knowledge-$(date +%Y%m%d-%H%M%S).dump"
 dc() { docker compose exec -T db "$@" </dev/null; }
 
@@ -44,4 +46,12 @@ fi
 
 dc psql -U app -d postgres -q -c "DROP DATABASE IF EXISTS $SCRATCH"
 echo "==> scratch database removed"
+# Optional encryption: BACKUP_AGE_RECIPIENT=<age public key>  ->  also writes $FILE.age (restore with: age -d -i key.txt)
+if [ -n "${BACKUP_AGE_RECIPIENT:-}" ] && [ $status -eq 0 ]; then
+  if command -v age >/dev/null; then
+    age -r "$BACKUP_AGE_RECIPIENT" -o "$FILE.age" "$FILE" && echo "    encrypted copy: $FILE.age (delete the plain .dump once it is stored safely)"
+  else
+    echo "    age is not installed: brew install age"
+  fi
+fi
 exit $status

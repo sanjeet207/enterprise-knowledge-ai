@@ -35,6 +35,7 @@ def _warm_up_models() -> None:
 async def lifespan(_app: FastAPI):
     """Start the upload worker with the server and stop it cleanly on shutdown."""
     startup_guard.check_database(config.DATABASE_URL, config.APP_ENV, config.ALLOW_DEMO_DATA)
+    startup_guard.check_database_password(config.APP_ENV, config.DATABASE_URL)
     startup_guard.check_hosted_limit(config.APP_ENV, config.LLM_PROVIDER, "HOSTED_LLM_MAX_LEVEL" in os.environ)
     tracing.setup()
     if config.WARM_UP_MODELS:

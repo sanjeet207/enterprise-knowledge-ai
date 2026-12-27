@@ -7,7 +7,7 @@ import uuid
 
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from app import tracing
+from app import config, tracing
 from app.services import metrics
 
 logger = logging.getLogger("eka.request")
@@ -63,7 +63,7 @@ class RequestMiddleware(BaseHTTPMiddleware):
             response.headers["X-Request-ID"] = request_id
             if sp.trace_id:
                 response.headers["X-Trace-ID"] = sp.trace_id
-            https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+            https = request.url.scheme == "https" or (config.TRUSTED_PROXY and request.headers.get("x-forwarded-proto") == "https")
             for name, value in security_headers(request.url.path, https).items():
                 response.headers.setdefault(name, value)
             return response

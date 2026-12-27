@@ -1,14 +1,26 @@
 import logging
+import re
 from typing import Any, List, Optional
 
 from app import db
 import psycopg
 from psycopg.types.json import Jsonb
 
+from app import config
 from app.config import DATABASE_URL
 from app.services.users import User
 
 logger = logging.getLogger(__name__)
+
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_DIGITS = re.compile(r"(?<!\w)(?:\d[ -]?){9,}\d(?!\w)")
+
+
+def mask_personal(text: Optional[str]) -> Optional[str]:
+    """Hide email addresses and long digit runs (phone, card, ID numbers) in a question before it is logged."""
+    if not text or not config.AUDIT_MASK_PII:
+        return text
+    return _DIGITS.sub("[number]", _EMAIL.sub("[email]", text))
 
 
 def log_event(
@@ -30,8 +42,8 @@ def log_event(
                 "INSERT INTO audit_log (tenant_id, user_id, user_email, role_level, query, outcome, "
                 "top_score, sources, answer, model, latency_ms, rewritten_query, trace) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (user.tenant_id, user.id, user.email, user.level, query, outcome,
-                 top_score, Jsonb(sources), answer, model, latency_ms, rewritten_query, Jsonb(trace or [])),
+                (user.tenant_id, user.id, user.email, user.level, mask_personal(query), outcome,
+                 top_score, Jsonb(sources), answer, model, latency_ms, mask_personal(rewritten_query), Jsonb(trace or [])),
             )
     except Exception:
         logger.exception("Audit write failed")

@@ -3,7 +3,7 @@ services:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: app
-      POSTGRES_PASSWORD: app_dev_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app_dev_password}
       POSTGRES_DB: knowledge
     ports:
       - "127.0.0.1:5432:5432"
@@ -24,7 +24,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://app:app_dev_password@db:5432/knowledge
+      DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD:-app_dev_password}@db:5432/knowledge
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       OLLAMA_URL: ${OLLAMA_URL_FOR_DOCKER:-http://host.docker.internal:11434}
       # Hosted model instead of local Ollama (see docs/DEPLOY_AZURE.md). Empty values keep the local default.

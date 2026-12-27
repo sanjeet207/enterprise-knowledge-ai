@@ -159,6 +159,11 @@ INSPECT_UPLOADS = os.getenv("INSPECT_UPLOADS", "true").lower() in ("1", "true", 
 HOSTED_LLM_MAX_LEVEL = max(0, min(4, int(os.getenv("HOSTED_LLM_MAX_LEVEL", "1"))))
 HOSTED_LLM_ALLOW_TEAM_DOCS = os.getenv("HOSTED_LLM_ALLOW_TEAM_DOCS", "false").lower() in ("1", "true", "yes")
 
+# Behind a reverse proxy (Azure Front Door, nginx) the proxy sets X-Forwarded-Proto. Believe it only when told to.
+TRUSTED_PROXY = os.getenv("TRUSTED_PROXY", "false").lower() in ("1", "true", "yes")
+# Mask email addresses and long digit strings in questions before they are written to the audit log.
+AUDIT_MASK_PII = os.getenv("AUDIT_MASK_PII", "true").lower() in ("1", "true", "yes")
+
 # Deployment mode. "production" makes the server refuse to start while demo accounts exist, unless ALLOW_DEMO_DATA=1.
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 ALLOW_DEMO_DATA = os.getenv("ALLOW_DEMO_DATA", "false").lower() in ("1", "true", "yes")

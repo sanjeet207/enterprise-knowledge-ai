@@ -45,6 +45,17 @@ def check_hosted_limit(app_env: str, provider: str, limit_is_set: bool) -> None:
             "to say which reading levels may be sent.")
 
 
+class DefaultDatabasePassword(RuntimeError):
+    pass
+
+
+def check_database_password(app_env: str, database_url: str) -> None:
+    """The password in the sample compose file is public. Production must not use it."""
+    if app_env.strip().lower() == "production" and "app_dev_password" in database_url:
+        raise DefaultDatabasePassword(
+            "DATABASE_URL still uses the sample database password. Set POSTGRES_PASSWORD (and DATABASE_URL) to a secret value.")
+
+
 def check_database(database_url: str, app_env: str, allow_demo: bool) -> list[str]:
     if app_env.strip().lower() != "production":
         return []
