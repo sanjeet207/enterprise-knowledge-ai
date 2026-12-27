@@ -78,6 +78,17 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
+  if (me.must_change_password) {
+    return (
+      <div className="shell">
+        <main className="main">
+          <ChangePassword forced onClose={() => undefined} onChanged={signOut} />
+          <button className="link" onClick={() => { void logoutOnServer().then(signOut) }}>Sign out</button>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="shell">
       <header className="topbar">

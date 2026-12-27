@@ -4,7 +4,7 @@ from typing import Optional
 
 import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 
 from app import config
@@ -56,7 +56,11 @@ def create_access_token(user_id: str) -> str:
     return jwt.encode(payload, config.JWT_SECRET, algorithm=config.JWT_ALGORITHM)
 
 
-def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
+# What a person with a temporary password may still do: see who they are, choose a password, sign out.
+PASSWORD_CHANGE_PATHS = ("/auth/me", "/me/password", "/auth/logout")
+
+
+def get_current_user(token: str = Depends(oauth2_scheme), request: Request = None) -> User:
     credentials_error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid or expired token",
@@ -71,6 +75,9 @@ def get_current_user(token: str = Depends(oauth2_scheme)) -> User:
     user = users.get_by_id(user_id)
     if user is None or not user.is_active or users.tokens_revoked(user_id, issued_at):
         raise credentials_error
+    if (config.FORCE_PASSWORD_CHANGE and request is not None and request.url.path not in PASSWORD_CHANGE_PATHS
+            and users.must_change_password(user.id)):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="password_change_required")
     return user
 
 

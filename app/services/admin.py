@@ -156,8 +156,10 @@ def create_user(tenant_id: str, email: str, password: Optional[str], level: int,
     user_id = str(uuid.uuid4())
     try:
         with _connect() as conn:
-            conn.execute("INSERT INTO users (id, tenant_id, email, role_level, password_hash, is_admin) VALUES (%s,%s,%s,%s,%s,%s)",
-                         (user_id, tenant_id, email, level, hash_password(password) if password else None, is_admin))
+            conn.execute("INSERT INTO users (id, tenant_id, email, role_level, password_hash, is_admin, must_change_password) "
+                         "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                         (user_id, tenant_id, email, level, hash_password(password) if password else None, is_admin,
+                          bool(password) and config.FORCE_PASSWORD_CHANGE))
     except UniqueViolation:
         return None
     return user_id
@@ -180,6 +182,9 @@ def update_user(tenant_id: str, user_id: str, changes: Dict[str, Any]) -> bool:
         sets.append("password_hash = %s")
         values.append(hash_password(changes["password"]))
         sets.append("tokens_valid_after = now()")  # a reset ends the old sessions
+        # A password an administrator sets is temporary; choosing your own clears the flag.
+        sets.append("must_change_password = %s")
+        values.append(bool(changes.get("temporary")) and config.FORCE_PASSWORD_CHANGE)
     if "password" in changes or changes.get("is_active"):
         sets.append("failed_logins = 0")
         sets.append("locked_until = NULL")

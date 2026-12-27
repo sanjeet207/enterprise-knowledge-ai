@@ -1,0 +1,2 @@
+# Optional: a shared store for rate limits when several copies of the app run. Then set REDIS_URL.
+redis>=5,<8

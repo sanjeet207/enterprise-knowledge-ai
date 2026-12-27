@@ -60,7 +60,8 @@ def change_user(user_id: UUID, body: UserChange, user: User = Depends(require_ad
         admin_policy.check_grant(config.ADMIN_MAX_GRANT_LEVEL, changes.get("level"), target_level, "password" in changes)
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
-    if not admin.update_user(user.tenant_id, str(user_id), changes):
+    update = {**changes, "temporary": True} if "password" in changes else changes
+    if not admin.update_user(user.tenant_id, str(user_id), update):
         raise HTTPException(status_code=404, detail="User not found")
     admin.record(user, "user.update", str(user_id), {k: ("(changed)" if k == "password" else v) for k, v in changes.items()})
     return {"status": "updated"}

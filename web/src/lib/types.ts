@@ -1,4 +1,4 @@
-export interface Me { email: string; level: number; is_admin: boolean }
+export interface Me { email: string; level: number; is_admin: boolean; must_change_password?: boolean }
 export interface Source { number: number; title: string; score: number; excerpt?: string }
 export interface TraceStep { agent: string; ms: number; detail?: string | null }
 export interface ChatReply {

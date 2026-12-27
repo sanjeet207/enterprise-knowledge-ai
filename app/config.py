@@ -51,6 +51,7 @@ RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "365"))
 INSIGHTS_EXCLUDE_PREFIXES = tuple(p.strip().lower() for p in os.getenv("INSIGHTS_EXCLUDE_PREFIXES", "lockout.,eval.,loadtest.").split(",") if p.strip())
 
 # Questions one person may ask per minute (protects the model and the budget).
+UPLOAD_RATE_PER_MINUTE = int(os.getenv("UPLOAD_RATE_PER_MINUTE", "30"))
 CHAT_RATE_PER_MINUTE = int(os.getenv("CHAT_RATE_PER_MINUTE", "20"))
 # Sign-in attempts per minute from one network address (behind a proxy this is the proxy: set the limit to suit).
 LOGIN_RATE_PER_MINUTE = int(os.getenv("LOGIN_RATE_PER_MINUTE", "30"))
@@ -171,6 +172,13 @@ AUDIT_MASK_PII = os.getenv("AUDIT_MASK_PII", "true").lower() in ("1", "true", "y
 # An administrator adding themselves to an engagement team would read that team's documents. In production another
 # administrator must do it. Local development keeps it open so the demo and test scripts can set teams up.
 ADMIN_SELF_ADD_TO_TEAMS = os.getenv("ADMIN_SELF_ADD_TO_TEAMS", "false" if os.getenv("APP_ENV", "").strip().lower() == "production" else "true").lower() in ("1", "true", "yes")
+
+# A password an administrator set (new account or reset) is temporary: its owner must choose their own before doing
+# anything else. On by default in production; off locally so the demo accounts and smoke tests keep working.
+FORCE_PASSWORD_CHANGE = os.getenv("FORCE_PASSWORD_CHANGE", "true" if os.getenv("APP_ENV", "").strip().lower() == "production" else "false").lower() in ("1", "true", "yes")
+
+# Optional shared store for rate limits when several copies of the app run (needs `pip install -r requirements-redis.txt`).
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
 
 # Deployment mode. "production" makes the server refuse to start while demo accounts exist, unless ALLOW_DEMO_DATA=1.
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()

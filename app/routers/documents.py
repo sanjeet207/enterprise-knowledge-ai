@@ -11,6 +11,7 @@ from app.security import get_current_user
 from app.agents import comparer
 from app.services import admin, compare, egress, extract, ingest, jobs, upload_policy, users, validation, versions
 from app.services.llm import LLMUnavailable
+from app.services.ratelimit import SlidingWindow
 from app.services.users import User
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
@@ -66,6 +67,9 @@ def upload_options(user: User = Depends(get_current_user)):
     return {"can_upload": False, "company_wide": False, "max_level": 0, "teams": []}
 
 
+upload_limiter = SlidingWindow(config.UPLOAD_RATE_PER_MINUTE)  # per person; an upload is parsed, embedded and stored
+
+
 @router.post("/upload")
 def upload_document(
     file: UploadFile = File(...),
@@ -77,6 +81,8 @@ def upload_document(
     response: Response = None,
     user: User = Depends(get_current_user),
 ):
+    if not upload_limiter.allow(user.id):
+        raise HTTPException(status_code=429, detail="Too many uploads. Please wait a minute.", headers={"Retry-After": "60"})
     try:
         review = validation.check_review_date(review_by)
     except ValueError as exc:

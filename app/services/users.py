@@ -110,3 +110,9 @@ def link_sso(user_id: str, issuer: str, subject: str) -> bool:
     with _connect() as conn:
         return conn.execute("UPDATE users SET sso_issuer = %s, sso_sub = %s WHERE id = %s AND sso_sub IS NULL",
                             (issuer, subject, user_id)).rowcount == 1
+
+
+def must_change_password(user_id: str) -> bool:
+    with _connect() as conn:
+        row = conn.execute("SELECT must_change_password FROM users WHERE id = %s", (user_id,)).fetchone()
+    return bool(row and row[0])

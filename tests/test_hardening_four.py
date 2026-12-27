@@ -83,3 +83,56 @@ def test_sign_in_limit_uses_the_proxy_recorded_address_only_when_trusted(monkeyp
     assert client_key(req) == "10.0.0.2"             # a caller cannot pick its own bucket
     monkeypatch.setattr(config, "TRUSTED_PROXY", True)
     assert client_key(req) == "203.0.113.9"          # the entry the proxy wrote, not the faked first one
+
+
+def test_uploads_are_rate_limited_per_person():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parent.parent / "app/routers/documents.py").read_text()
+    assert "upload_limiter.allow(user.id)" in src and "UPLOAD_RATE_PER_MINUTE" in src
+
+
+def test_a_temporary_password_must_be_replaced_before_anything_else(monkeypatch):
+    import uuid
+    from types import SimpleNamespace
+    import pytest
+    from fastapi import HTTPException
+    from app import security
+    from app.services import users
+
+    uid = str(uuid.uuid4())
+    person = users.User(id=uid, tenant_id="t", email="a@b.test", level=1, is_active=True)
+    monkeypatch.setattr(users, "get_by_id", lambda i: person)
+    monkeypatch.setattr(users, "tokens_revoked", lambda i, t: False)
+    monkeypatch.setattr(users, "must_change_password", lambda i: True)
+    token = security.create_access_token(uid)
+    at = lambda path: SimpleNamespace(url=SimpleNamespace(path=path))
+
+    monkeypatch.setattr(config, "FORCE_PASSWORD_CHANGE", True)
+    with pytest.raises(HTTPException) as err:
+        security.get_current_user(token, at("/chat/ask"))
+    assert err.value.status_code == 403 and err.value.detail == "password_change_required"
+    for allowed in ("/auth/me", "/me/password", "/auth/logout"):
+        assert security.get_current_user(token, at(allowed)).id == uid
+
+    monkeypatch.setattr(config, "FORCE_PASSWORD_CHANGE", False)  # local development: nothing changes
+    assert security.get_current_user(token, at("/chat/ask")).id == uid
+
+
+def test_a_broken_shared_limit_store_never_blocks_anyone(monkeypatch):
+    from app.services import ratelimit
+    monkeypatch.setattr(ratelimit, "_client_tried", True)
+    monkeypatch.setattr(ratelimit, "_client", object())      # looks present, fails on first use
+    window = ratelimit.SlidingWindow(2)
+    assert window.allow("a") and window.allow("a") and not window.allow("a")   # memory fallback still limits
+
+
+def test_base_images_and_actions_are_pinned_by_digest():
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    for line in (root / "Dockerfile").read_text().splitlines():
+        if line.startswith("FROM "):
+            assert "@sha256:" in line, line
+    for line in (root / ".github/workflows/ci.yml").read_text().splitlines():
+        if "uses:" in line:
+            assert re.search(r"@[0-9a-f]{40}\b", line), line

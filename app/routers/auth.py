@@ -37,4 +37,5 @@ def logout(user: User = Depends(get_current_user)):
 
 @router.get("/me")
 def me(user: User = Depends(get_current_user)):
-    return {"email": user.email, "tenant_id": user.tenant_id, "level": user.level, "is_admin": user.is_admin}
+    return {"email": user.email, "tenant_id": user.tenant_id, "level": user.level, "is_admin": user.is_admin,
+            "must_change_password": config.FORCE_PASSWORD_CHANGE and users.must_change_password(user.id)}
