@@ -49,6 +49,9 @@ def erase_user_data(user: User) -> Dict[str, int]:
             "UPDATE audit_log SET query = %s, answer = NULL, rewritten_query = NULL, trace = '[]'::jsonb, "
             "sources = '[]'::jsonb, user_email = %s WHERE user_id = %s AND query <> %s",
             (ERASED, ERASED, user.id, ERASED)).rowcount
+        # Requests for access keep their decision and date, but not the person's words or email.
+        conn.execute("UPDATE access_requests SET user_email = %s, question = %s, reason = %s "
+                     "WHERE user_id = %s AND question <> %s", (ERASED, ERASED, ERASED, user.id, ERASED))
     return {"conversations_deleted": convs, "audit_rows_scrubbed": scrubbed}
 
 

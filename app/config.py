@@ -16,6 +16,8 @@ DATABASE_URL = _required("DATABASE_URL")
 JWT_SECRET = _required("JWT_SECRET")
 if len(JWT_SECRET) < 32:
     raise RuntimeError("JWT_SECRET must be at least 32 characters")
+if JWT_SECRET.lower().startswith(("change-me", "changeme")):
+    raise RuntimeError("JWT_SECRET is still the placeholder from .env.example. Generate one: python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES", "60"))
 
