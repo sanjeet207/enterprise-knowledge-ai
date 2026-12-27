@@ -8,6 +8,10 @@ from app.services.users import User
 
 READABLE = "('published', 'archived')"
 
+# The level and team rule, written once for this module. Parameters, in order: tenant, level, user id.
+ACCESS_CLAUSE = ("tenant_id = %s AND classification_level <= %s "
+                 "AND (engagement_id IS NULL OR engagement_id IN (SELECT engagement_id FROM engagement_members WHERE user_id = %s))")
+
 
 def _connect() -> psycopg.Connection:
     return psycopg.connect(DATABASE_URL)
@@ -30,8 +34,7 @@ def can_read(user: User, document_id: str) -> bool:
     """Level and team rule only, whatever state the document is in (a pending upload has no readers but its owner)."""
     with _connect() as conn:
         return conn.execute(
-            "SELECT 1 FROM parent_chunks WHERE document_id = %s AND tenant_id = %s AND classification_level <= %s "
-            "AND (engagement_id IS NULL OR engagement_id IN (SELECT engagement_id FROM engagement_members WHERE user_id = %s)) LIMIT 1",
+            "SELECT 1 FROM parent_chunks WHERE document_id = %s AND " + ACCESS_CLAUSE + " LIMIT 1",
             (document_id, user.tenant_id, user.level, user.id)).fetchone() is not None
 
 
@@ -54,8 +57,7 @@ def readable_text(user: User, document_id: str) -> Optional[Dict[str, Any]]:
     with _connect() as conn:
         rows = conn.execute(
             "SELECT content, metadata->>'title', metadata->>'version' FROM parent_chunks "
-            "WHERE document_id = %s AND tenant_id = %s AND classification_level <= %s AND status IN " + READABLE + " "
-            "AND (engagement_id IS NULL OR engagement_id IN (SELECT engagement_id FROM engagement_members WHERE user_id = %s)) "
+            "WHERE document_id = %s AND " + ACCESS_CLAUSE + " AND status IN " + READABLE + " "
             "ORDER BY created_at", (document_id, user.tenant_id, user.level, user.id)).fetchall()
     if not rows:
         return None

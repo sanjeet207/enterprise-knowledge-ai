@@ -81,10 +81,10 @@ generic one), so it tells an attacker nothing about which documents exist. This 
   miss rate against a determined, unseen attacker is unknown.
 - The claim validator is a model check, not a proof, and a poisoned source can pass it if the source itself contains the
   instruction.
-- Account lockout can lock someone else out; there is no per-address throttle; the rate limiter is per process.
+- Account lockout can lock someone else out; there is no per-address throttle; the question rate limiter is per process (the lockout count is stored in the database).
 - Administrators publish without a second approver (non-administrator uploads do wait for approval).
 - SSO is implemented (authorization code flow with PKCE, state, nonce, signature, issuer, audience and expiry checks)
-  but has not been tested against a live identity provider and has no group mapping.
+  and can map directory groups to levels (`OIDC_GROUP_LEVELS`, see docs/SSO.md), but none of it has been tested against a live identity provider.
 - Answers come from a local 7B model on a laptop; behaviour on a hosted model is not measured.
 - With `LLM_PROVIDER` set to a hosted provider, questions and the access-filtered passages sent to the model are processed by that provider. Access control is unchanged (the passages were already filtered), but the data leaves the deployment, so the provider's terms must suit the documents. API keys are read from environment variables only, are never logged and never appear in error messages (`tests/test_llm_providers.py`).
 
@@ -94,7 +94,7 @@ generic one), so it tells an attacker nothing about which documents exist. This 
    reads `parent_chunks` or `child_chunks` (search for direct reads outside that function and the admin services).
 2. The upload path end to end with files designed to evade the content scan and the reviewer model.
 3. SSO against a real provider, including account binding and what happens when a provider subject changes.
-4. Behaviour under concurrent use across several server processes (rate limit and lockout are per process).
+4. Behaviour under concurrent use across several server processes (the question rate limit is per process; lockout is stored in the database).
 5. Whether prompts and models used in production resist planted instructions better than the local 7B model.
 
 Everything in sections 4 and 5 can be re-run: `python -m scripts.verify_access`, `python -m scripts.security_probe`,

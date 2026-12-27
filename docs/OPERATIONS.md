@@ -38,8 +38,8 @@ The application is one container image and the database schema is created by `sc
 back, deploy the previous image tag; on Azure Container Apps keep earlier revisions and switch traffic back
 (`az containerapp revision list`, then activate the earlier revision and send it 100% of traffic). The migrations are
 almost all additive (`ADD COLUMN IF NOT EXISTS`, with defaults), so an older image is expected to run against a newer schema,
-but this was not tested; one migration (`migrate_auth.py`) also deletes duplicate accounts that share an email, which cannot
-be undone by switching images. This has not been rehearsed
+but this was not tested; one migration (`migrate_auth.py`) now stops with an error, instead of deleting anything, if two accounts share an
+email (ignoring case), so merge such accounts by hand before upgrading. This has not been rehearsed
 on Azure, and no rollback of a migration has been tested.
 
 ## Not covered

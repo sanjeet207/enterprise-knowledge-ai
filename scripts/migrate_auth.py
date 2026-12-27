@@ -11,7 +11,10 @@ STATEMENTS = [
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_issuer TEXT",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_sub TEXT",
     "CREATE UNIQUE INDEX IF NOT EXISTS users_sso_idx ON users (sso_issuer, sso_sub) WHERE sso_sub IS NOT NULL",
-    "DELETE FROM users a USING users b WHERE a.ctid < b.ctid AND lower(a.email) = lower(b.email)",
+    # Never delete accounts silently: stop and ask for a manual fix if two accounts share an email (ignoring case).
+    "DO $$ BEGIN IF EXISTS (SELECT 1 FROM users GROUP BY lower(email) HAVING COUNT(*) > 1) THEN "
+    "RAISE EXCEPTION 'Duplicate user emails exist (case-insensitive). Merge or remove them by hand, then re-run.'; "
+    "END IF; END $$",
     "CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (lower(email))",
 ]
 
