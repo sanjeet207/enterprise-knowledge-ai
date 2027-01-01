@@ -158,3 +158,18 @@ def test_an_administrators_new_version_goes_live_and_archives_the_old_one(databa
     assert statuses(one, two) == ["archived", "published"]
     with pytest.raises(ingest.IngestError):  # the version it was meant to replace is no longer live
         ingest.ingest_document(boss, "Rules", "A third text of the rules.", 1, None, previous=previous)
+
+
+# ---------- erasing ----------
+def test_erasing_removes_request_text_from_the_change_history_of_that_person_only(database):
+    from app.services import admin, governance
+    from app.services.users import User
+    me, other, boss = (User(str(uuid.uuid4()), "g", f"{n}@g.test", 1, True) for n in ("me", "other", "boss"))
+    for person in (me, other):
+        admin.record(person, "access.request", f"secret wish of {person.email}")
+        admin.record(boss, "access.denied", person.email, {"note": "no"})
+    governance.erase_user_data(me)
+    with psycopg.connect(database) as conn:
+        rows = conn.execute("SELECT actor_email, action, target FROM admin_events WHERE tenant_id = 'g' ORDER BY id").fetchall()
+    assert rows == [("[erased]", "access.request", "[erased]"), ("boss@g.test", "access.denied", "[erased]"),
+                    ("other@g.test", "access.request", "secret wish of other@g.test"), ("boss@g.test", "access.denied", "other@g.test")]

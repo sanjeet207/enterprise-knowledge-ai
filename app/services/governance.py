@@ -52,6 +52,11 @@ def erase_user_data(user: User) -> Dict[str, int]:
         # Requests for access keep their decision and date, but not the person's words or email.
         conn.execute("UPDATE access_requests SET user_email = %s, question = %s, reason = %s "
                      "WHERE user_id = %s AND question <> %s", (ERASED, ERASED, ERASED, user.id, ERASED))
+        # The change history repeats the request text, and a decision names the person: same rule there.
+        conn.execute("UPDATE admin_events SET target = %s, actor_email = %s WHERE tenant_id = %s AND actor_id = %s "
+                     "AND action = 'access.request'", (ERASED, ERASED, user.tenant_id, user.id))
+        conn.execute("UPDATE admin_events SET target = %s WHERE tenant_id = %s AND lower(target) = lower(%s) "
+                     "AND action IN ('access.approved', 'access.denied')", (ERASED, user.tenant_id, user.email))
     return {"conversations_deleted": convs, "audit_rows_scrubbed": scrubbed}
 
 

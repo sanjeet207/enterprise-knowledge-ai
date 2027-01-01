@@ -17,6 +17,8 @@ def world(monkeypatch):
     monkeypatch.setattr(config, "PASSWORD_LOGIN_ENABLED", True)
     monkeypatch.setattr(users, "get_with_password_hash", lambda email: (U, state["hash"]))
     monkeypatch.setattr(users, "register_failure", lambda email: state.__setitem__("failures", state["failures"] + 1))
+    monkeypatch.setattr(users, "is_locked", lambda email: False)
+    monkeypatch.setattr(users, "clear_failures", lambda uid: None)
     monkeypatch.setattr(governance, "erase_user_data", lambda user: state.__setitem__("erased", 1) or {})
     monkeypatch.setattr(admin, "record", lambda *a, **k: None)
     return state
