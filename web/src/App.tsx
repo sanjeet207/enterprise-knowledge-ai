@@ -12,6 +12,7 @@ import Audit from './pages/Audit'
 import Quality from './pages/Quality'
 import Requests from './pages/Requests'
 import ChangePassword from './components/ChangePassword'
+import EraseData from './components/EraseData'
 
 // Single sign-on returns here with a session token (or an error flag) in the address fragment.
 // Read it once when the page loads, so React re-rendering can never lose it.
@@ -29,13 +30,15 @@ type Tab = 'chat' | 'requests' | 'research' | 'docs' | 'quality' | 'admin' | 'au
 
 export default function App() {
   const [me, setMe] = useState<Me | null>(null)
-  const [changing, setChanging] = useState(false)
+  const [panel, setPanel] = useState<'password' | 'erase' | null>(null)
+  const [erasures, setErasures] = useState(0)
   const [booting, setBooting] = useState(START.token !== null)
   const [tab, setTab] = useState<Tab>('chat')
 
   const signOut = useCallback(() => {
     setToken(null)
     setMe(null)
+    setPanel(null)
     setTab('chat')
   }, [])
 
@@ -110,15 +113,17 @@ export default function App() {
           <Clearance level={me.level} />
           <span className="clearance-label">Reads documents up to level {me.level}</span>
           <button className="link" onClick={downloadMyData}>Download my data</button>
-          <button className="link" onClick={() => setChanging(true)}>Change password</button>
+          {me.has_password !== false && <button className="link" onClick={() => setPanel('password')}>Change password</button>}
+          <button className="link" onClick={() => setPanel('erase')}>Erase my data</button>
           <button className="link" onClick={() => { void logoutOnServer().then(signOut) }}>Sign out</button>
         </div>
       </header>
       <main className="main">
-        {changing && <ChangePassword onClose={() => setChanging(false)} onChanged={() => { setChanging(false); signOut() }} />}
-        {tab === 'chat' && <Chat me={me} />}
-        {tab === 'research' && <Research />}
-        {tab === 'requests' && <Requests />}
+        {panel === 'password' && <ChangePassword onClose={() => setPanel(null)} onChanged={signOut} />}
+        {panel === 'erase' && <EraseData me={me} onClose={() => setPanel(null)} onErased={() => setErasures((n) => n + 1)} />}
+        {tab === 'chat' && <Chat key={erasures} me={me} />}
+        {tab === 'research' && <Research key={erasures} />}
+        {tab === 'requests' && <Requests key={erasures} />}
         {tab === 'docs' && <Docs me={me} />}
         {tab === 'quality' && <Quality />}
         {tab === 'admin' && <Admin me={me} />}

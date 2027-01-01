@@ -15,6 +15,11 @@ def _bad(exc: ValueError):
     raise HTTPException(status_code=422, detail=str(exc))
 
 
+def _refuse(user: User, action: str, target: str, exc: PermissionError):
+    admin.record(user, action, target, {"reason": str(exc)})
+    raise HTTPException(status_code=403, detail=str(exc))
+
+
 @router.get("/users")
 def users(user: User = Depends(require_admin)):
     return {"users": admin.list_users(user.tenant_id)}
@@ -34,7 +39,12 @@ def create_user(body: NewUser, user: User = Depends(require_admin)):
         admin_policy.check_grant(config.ADMIN_MAX_GRANT_LEVEL, body.level, None, False)
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
-    new_id = admin.create_user(user.tenant_id, email, body.password, body.level, body.is_admin)
+    if not config.ADMIN_SELF_ADD_TO_TEAMS:
+        try:
+            admin_policy.check_admin_grant(body.is_admin)
+        except PermissionError as exc:
+            _refuse(user, "user.admin_refused", email, exc)
+    new_id = admin.create_user(user.tenant_id, email, body.password, body.level, body.is_admin, set_by=user.id)
     if new_id is None:
         raise HTTPException(status_code=409, detail="That email is already registered")
     admin.record(user, "user.create", email, {"level": body.level, "is_admin": body.is_admin})
@@ -53,14 +63,21 @@ def change_user(user_id: UUID, body: UserChange, user: User = Depends(require_ad
             validation.check_password(changes["password"])
         except ValueError as exc:
             _bad(exc)
-    target_level = admin.user_level(user.tenant_id, str(user_id))
-    if target_level is None:
+    target = admin.account(user.tenant_id, str(user_id))
+    if target is None:
         raise HTTPException(status_code=404, detail="User not found")
     try:
-        admin_policy.check_grant(config.ADMIN_MAX_GRANT_LEVEL, changes.get("level"), target_level, "password" in changes)
+        admin_policy.check_grant(config.ADMIN_MAX_GRANT_LEVEL, changes.get("level"), target["level"], "password" in changes)
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
-    update = {**changes, "temporary": True} if "password" in changes else changes
+    if not config.ADMIN_SELF_ADD_TO_TEAMS:
+        try:
+            admin_policy.check_admin_grant(bool(changes.get("is_admin")) and not target["is_admin"])
+            if "password" in changes:
+                admin_policy.check_password_reset(target, own_account=target["id"] == user.id)
+        except PermissionError as exc:
+            _refuse(user, "user.update_refused", str(user_id), exc)
+    update = {**changes, "temporary": True, "password_set_by": user.id} if "password" in changes else changes
     if not admin.update_user(user.tenant_id, str(user_id), update):
         raise HTTPException(status_code=404, detail="User not found")
     admin.record(user, "user.update", str(user_id), {k: ("(changed)" if k == "password" else v) for k, v in changes.items()})
@@ -84,9 +101,12 @@ def create_team(body: NewTeam, user: User = Depends(require_admin)):
 
 @router.post("/teams/{team_id}/members", status_code=201)
 def add_member(team_id: UUID, body: TeamMember, user: User = Depends(require_admin)):
-    if str(body.user_id) == str(user.id) and not config.ADMIN_SELF_ADD_TO_TEAMS:
-        admin.record(user, "team.self_add_refused", str(team_id), {})
-        raise HTTPException(status_code=403, detail="Ask another administrator to add you to a team")
+    target = admin.account(user.tenant_id, str(body.user_id))
+    if target is not None and not config.ADMIN_SELF_ADD_TO_TEAMS:
+        try:
+            admin_policy.check_team_add(admin.account(user.tenant_id, user.id), target, config.PASSWORD_LOGIN_ENABLED)
+        except PermissionError as exc:
+            _refuse(user, "team.add_refused", str(team_id), exc)
     if not admin.add_member(user.tenant_id, str(team_id), str(body.user_id)):
         raise HTTPException(status_code=404, detail="Team or person not found in your company")
     admin.record(user, "team.add_member", str(team_id), {"user_id": str(body.user_id)})

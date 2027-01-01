@@ -139,24 +139,31 @@ def list_users(tenant_id: str) -> List[Dict[str, Any]]:
     return [dict(zip(keys, (str(r[0]),) + tuple(r[1:]))) for r in rows]
 
 
-def create_user(tenant_id: str, email: str, password: Optional[str], level: int, is_admin: bool) -> Optional[str]:
-    """None when the email is already taken (emails are unique across all companies)."""
+def create_user(tenant_id: str, email: str, password: Optional[str], level: int, is_admin: bool,
+                set_by: Optional[str] = None) -> Optional[str]:
+    """None when the email is already taken (emails are unique across all companies).
+    set_by is the administrator who chose the password, if there is one."""
     user_id = str(uuid.uuid4())
     try:
         with _connect() as conn:
-            conn.execute("INSERT INTO users (id, tenant_id, email, role_level, password_hash, is_admin, must_change_password) "
-                         "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            conn.execute("INSERT INTO users (id, tenant_id, email, role_level, password_hash, is_admin, must_change_password, password_set_by) "
+                         "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                          (user_id, tenant_id, email, level, hash_password(password) if password else None, is_admin,
-                          bool(password) and config.FORCE_PASSWORD_CHANGE))
+                          bool(password) and config.FORCE_PASSWORD_CHANGE, set_by if password else None))
     except UniqueViolation:
         return None
     return user_id
 
 
-def user_level(tenant_id: str, user_id: str) -> Optional[int]:
+def account(tenant_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+    """What the rules in admin_policy need to know about an account. None when it is not in this company."""
     with _connect() as conn:
-        row = conn.execute("SELECT role_level FROM users WHERE id = %s AND tenant_id = %s", (user_id, tenant_id)).fetchone()
-    return row[0] if row else None
+        row = conn.execute("SELECT id, role_level, is_admin, password_set_by, "
+                           "EXISTS (SELECT 1 FROM engagement_members m WHERE m.user_id = users.id) "
+                           "FROM users WHERE id = %s AND tenant_id = %s", (user_id, tenant_id)).fetchone()
+    if row is None:
+        return None
+    return {"id": str(row[0]), "level": row[1], "is_admin": row[2], "password_set_by": str(row[3]) if row[3] else None, "in_team": row[4]}
 
 
 def update_user(tenant_id: str, user_id: str, changes: Dict[str, Any]) -> bool:
@@ -173,6 +180,10 @@ def update_user(tenant_id: str, user_id: str, changes: Dict[str, Any]) -> bool:
         # A password an administrator sets is temporary; choosing your own clears the flag.
         sets.append("must_change_password = %s")
         values.append(bool(changes.get("temporary")) and config.FORCE_PASSWORD_CHANGE)
+    if "password_set_by" in changes:
+        # Kept when the person later chooses their own password: whoever knew the first one could have done that too.
+        sets.append("password_set_by = %s")
+        values.append(changes["password_set_by"])
     if "password" in changes or changes.get("is_active"):
         sets.append("failed_logins = 0")
         sets.append("locked_until = NULL")

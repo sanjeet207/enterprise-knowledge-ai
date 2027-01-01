@@ -44,8 +44,7 @@ RECENT_SIGN_IN_SECONDS = 600
 
 def _confirm_erase(user: User, body: EraseRequest, age: float) -> None:
     """The password, or for someone who has none (single sign-on only) a fresh sign-in plus their typed email address."""
-    found = users.get_with_password_hash(user.email)
-    if found and found[1] and config.PASSWORD_LOGIN_ENABLED:
+    if users.has_usable_password(user.email):
         _require_password(user, body.password or "")
         return
     if age > RECENT_SIGN_IN_SECONDS:

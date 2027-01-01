@@ -16,7 +16,13 @@
 ### Changed
 - The reranker's order is fused with the search order by default (`RERANK_BLEND=rrf`; `none` restores the old behaviour). Retrieval check: right document in the top 5 92% -> 100% on the 86-question set; full evaluations unchanged or better. The relevance gate now uses the best rerank score among the kept passages.
 
+### Security
+- In production an administrator can no longer reach an engagement team's documents through another account: they cannot make administrators, reset the password of an administrator or a team member, or add someone whose password they set. Use the directory's administrator group, or `python -m scripts.manage_account` on the server. Run `python -m scripts.init_db` before starting this version: it adds a column the app needs.
+- transformers 5.25.0 (CVE-2026-145808), with sentence-transformers 6.3.0 and huggingface_hub 2.5.0.
+
 ### Fixed
+- First sign-in with Microsoft Entra works for accounts an administrator created, when the app registration sends the optional claims `email` and `xms_edov` (docs/SSO.md). Unconfirmed emails are still refused.
+- "Erase my data" has a button, and the add-person form accepts an empty password for single-sign-on-only accounts. Errors when changing a team are shown.
 - One search or document comparison no longer stops the server for everyone: searches, comparisons and database writes run outside the event loop, and comparing large rewritten documents takes seconds instead of minutes (limit 12,000 sentences per document).
 - Search finds documents a person may read even when many restricted passages match the question more closely: when the vector index leaves too few results after the access filter, the same query runs again over everything the person may read. Re-run `python -m scripts.init_db` to add the new index that keeps this fast.
 - Only one version of a document can be live. Approving a second replacement for the same version is refused (409), also when two administrators approve at the same moment.
