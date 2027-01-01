@@ -83,7 +83,7 @@ export default function Admin({ me }: { me: Me }) {
 
   async function addUser(e: FormEvent) {
     e.preventDefault()
-    const r = await send('/admin/users', 'POST', { email: nu.email, password: nu.password, level: Number(nu.level), is_admin: nu.admin === 'yes' })
+    const r = await send('/admin/users', 'POST', { email: nu.email, password: nu.password || null, level: Number(nu.level), is_admin: nu.admin === 'yes' })
     if (r.ok) { setNu({ email: '', password: '', level: '1', admin: 'no' }); say('Person added.', true); void load() } else say(await errText(r), false)
   }
 
@@ -91,6 +91,12 @@ export default function Admin({ me }: { me: Me }) {
     e.preventDefault()
     const r = await send('/admin/teams', 'POST', { name: teamName })
     if (r.ok) { setTeamName(''); void load() } else say(await errText(r), false)
+  }
+
+  async function changeTeam(path: string, method: string, body?: unknown) {
+    const r = await send(path, method, body)
+    say(r.ok ? 'Saved.' : await errText(r), r.ok)
+    void load()
   }
 
   const pct = (n: number | null) => (n === null ? 'n/a' : Math.round(n * 100) + '%')
@@ -157,7 +163,7 @@ export default function Admin({ me }: { me: Me }) {
         <form onSubmit={addUser}>
           <div className="grid-form">
             <div><label htmlFor="nu-email">Email</label><input id="nu-email" type="email" required value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} /></div>
-            <div><label htmlFor="nu-pass">Starting password</label><input id="nu-pass" type="password" autoComplete="new-password" required value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} /></div>
+            <div><label htmlFor="nu-pass">Starting password (empty for single sign-on only)</label><input id="nu-pass" type="password" autoComplete="new-password" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} /></div>
             <div><label htmlFor="nu-level">Reading level</label>
               <select id="nu-level" value={nu.level} onChange={(e) => setNu({ ...nu, level: e.target.value })}>
                 {[1, 2, 3, 4].map((l) => <option key={l} value={l}>L{l} {LEVELS[l]}</option>)}
@@ -207,12 +213,12 @@ export default function Admin({ me }: { me: Me }) {
                 {t.members.map((m) => (
                   <span key={m.user_id} className="chip">{m.email}
                     <button type="button" title={'Remove ' + m.email} aria-label={'Remove ' + m.email}
-                      onClick={async () => { await send(`/admin/teams/${t.id}/members/${m.user_id}`, 'DELETE'); void load() }}>×</button>
+                      onClick={() => void changeTeam(`/admin/teams/${t.id}/members/${m.user_id}`, 'DELETE')}>×</button>
                   </span>
                 ))}
               </div>
               <AddMember users={users} taken={new Set(t.members.map((m) => m.user_id))}
-                onAdd={async (id) => { await send(`/admin/teams/${t.id}/members`, 'POST', { user_id: id }); void load() }} />
+                onAdd={(id) => void changeTeam(`/admin/teams/${t.id}/members`, 'POST', { user_id: id })} />
             </div>
           ))}
         </div>

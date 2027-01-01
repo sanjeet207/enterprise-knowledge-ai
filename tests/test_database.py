@@ -182,3 +182,35 @@ def test_erasing_removes_request_text_from_the_change_history_of_that_person_onl
         rows = conn.execute("SELECT actor_email, action, target FROM admin_events WHERE tenant_id = 'g' ORDER BY id").fetchall()
     assert rows == [("[erased]", "access.request", "[erased]"), ("boss@g.test", "access.denied", "[erased]"),
                     ("other@g.test", "access.request", "secret wish of other@g.test"), ("boss@g.test", "access.denied", "other@g.test")]
+
+
+# ---------- accounts ----------
+def test_who_set_a_password_is_kept_and_filled_in_for_existing_accounts(database, monkeypatch):
+    from app.services import admin, users
+    from scripts import manage_account, migrate_auth
+    boss = users.get_by_id(admin.create_user("sep", "boss@sep.test", "Long-enough-1x", 1, True))
+    made = admin.create_user("sep", "made@sep.test", "Long-enough-1x", 1, False, set_by=boss.id)
+    sso = admin.create_user("sep", "sso@sep.test", None, 1, False, set_by=boss.id)
+    admin.record(boss, "user.create", "made@sep.test")
+    admin.record(boss, "user.create", "sso@sep.test")
+    admin.update_user("sep", made, {"password": "Their-own-pass-1"})
+    expected = {"id": made, "level": 1, "is_admin": False, "password_set_by": boss.id, "in_team": False}
+    assert admin.account("sep", made) == expected
+    assert admin.account("sep", sso)["password_set_by"] is None and admin.account("elsewhere", made) is None
+    admin.add_member("sep", admin.create_engagement("sep", "Titan"), made)
+    assert admin.account("sep", made)["in_team"]
+
+    with psycopg.connect(database) as conn:  # as it was before this column existed
+        conn.execute("ALTER TABLE users DROP COLUMN password_set_by")
+        for statement in migrate_auth.STATEMENTS * 2:
+            conn.execute(statement)
+    assert admin.account("sep", made)["password_set_by"] == boss.id
+    assert admin.account("sep", sso)["password_set_by"] is None and admin.account("sep", boss.id)["password_set_by"] is None
+
+    manage_account.run("make-admin", "made@sep.test")
+    manage_account.run("reset-password", "made@sep.test", ask=lambda prompt: "Another-long-1x")
+    after = admin.account("sep", made)
+    assert after["is_admin"] and after["password_set_by"] is None
+    assert {e["actor_email"] for e in admin.recent_events("sep") if e["action"].endswith("on_server")} == {"server operator"}
+    with pytest.raises(ValueError):
+        manage_account.run("make-admin", "nobody@sep.test")

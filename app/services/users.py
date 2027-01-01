@@ -4,6 +4,7 @@ from typing import Optional, Tuple
 from app import db
 import psycopg
 
+from app import config
 from app.config import DATABASE_URL
 from app.services import lockout
 
@@ -48,6 +49,12 @@ def get_with_password_hash(email: str) -> Optional[Tuple[User, Optional[str]]]:
             (email.strip(),),
         ).fetchone()
     return (_to_user(row), row[6]) if row else None
+
+
+def has_usable_password(email: str) -> bool:
+    """False for someone who can only use single sign-on."""
+    found = get_with_password_hash(email)
+    return bool(found and found[1]) and config.PASSWORD_LOGIN_ENABLED
 
 
 def is_engagement_member(engagement_id: str, user_id: str, tenant_id: str) -> bool:

@@ -20,7 +20,16 @@ OIDC_CLIENT_SECRET=<secret value>
 OIDC_REDIRECT_URI=https://<your-host>/auth/sso/callback
 ```
 
-6. Restart the server. The sign-in page now shows **Sign in with company SSO**. Set `PASSWORD_LOGIN_ENABLED=false`
+6. In the app registration open **Token configuration**, **Add optional claim**, token type **ID**, and add `email`. Then open
+   **Manifest** and add `xms_edov` beside it under `optionalClaims.idToken`:
+
+```
+"optionalClaims": { "idToken": [ { "name": "email", "essential": false }, { "name": "xms_edov", "essential": false } ] }
+```
+
+   Without this, accounts an administrator created are refused at their first Microsoft sign-in in production. Each person
+   also needs an email address in the directory (the *Mail* field) on a domain the company has verified in Entra.
+7. Restart the server. The sign-in page now shows **Sign in with company SSO**. Set `PASSWORD_LOGIN_ENABLED=false`
    to require SSO for everyone (do that in production; the demo keeps passwords on).
 
 ## What is checked on every sign-in
@@ -30,6 +39,11 @@ OIDC_REDIRECT_URI=https://<your-host>/auth/sso/callback
 - Use a **single-tenant** issuer. The first time someone signs in, their account is matched by email and then locked to
   the provider's stable subject id (`sub`); after that the email in the token is no longer trusted. This avoids the
   well-known "nOAuth" email-claim takeover.
+- That first match needs a confirmed email. Entra does not send the usual `email_verified`; its optional claim
+  [`xms_edov`](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference) says that the address is on
+  a domain the company has proven it owns. The portal accepts it only from a single-tenant issuer whose tenant matches the
+  token, and never for the sign-in name that is used when there is no email. Otherwise the sign-in is refused and the reason is
+  in the server log. `OIDC_LINK_UNVERIFIED_EMAIL=true` switches this check off; leave it off in production.
 - A switched-off account cannot sign in. Every sign-in uses the same short-lived session token as password login.
 
 ## Let the company directory decide access (group mapping)

@@ -36,7 +36,7 @@ OIDC_ADMIN_GROUP = os.getenv("OIDC_ADMIN_GROUP", "").strip().lower()
 # Create the account on first sign-in for anyone in a mapped group (needs the company id below). Off by default.
 # Linking an existing account to a first sign-in is done by email address. An email the provider did not confirm
 # (Microsoft Entra usually omits email_verified, and preferred_username can be edited by the user) could belong to
-# someone else. In production the provider must say the email is verified, or an administrator links the account.
+# someone else. In production the provider must confirm it: email_verified, or for Entra the optional claim xms_edov (docs/SSO.md).
 OIDC_LINK_UNVERIFIED_EMAIL = os.getenv("OIDC_LINK_UNVERIFIED_EMAIL", "false" if os.getenv("APP_ENV", "").strip().lower() == "production" else "true").lower() in ("1", "true", "yes")
 OIDC_AUTO_PROVISION = os.getenv("OIDC_AUTO_PROVISION", "false").lower() in ("1", "true", "yes")
 OIDC_PROVISION_TENANT = os.getenv("OIDC_PROVISION_TENANT", "").strip()
@@ -170,7 +170,8 @@ TRUSTED_PROXY = os.getenv("TRUSTED_PROXY", "false").lower() in ("1", "true", "ye
 AUDIT_MASK_PII = os.getenv("AUDIT_MASK_PII", "true").lower() in ("1", "true", "yes")
 
 # An administrator adding themselves to an engagement team would read that team's documents. In production another
-# administrator must do it. Local development keeps it open so the demo and test scripts can set teams up.
+# administrator must do it, and the ways round it through a second account are closed too (app/services/admin_policy.py).
+# Local development keeps all of this open so the demo and test scripts can set teams up.
 ADMIN_SELF_ADD_TO_TEAMS = os.getenv("ADMIN_SELF_ADD_TO_TEAMS", "false" if os.getenv("APP_ENV", "").strip().lower() == "production" else "true").lower() in ("1", "true", "yes")
 
 # A password an administrator set (new account or reset) is temporary: its owner must choose their own before doing

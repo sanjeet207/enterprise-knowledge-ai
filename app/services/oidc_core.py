@@ -64,6 +64,26 @@ def pick_email(claims: Dict[str, Any]) -> str:
     return email
 
 
+# Microsoft's public and national clouds, for one tenant only: "common" and "organizations" let in any company.
+_ENTRA_ISSUER = re.compile(r"^https://login\.(?:microsoftonline\.(?:com|us)|partner\.microsoftonline\.cn)/"
+                           r"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/v2\.0$", re.I)
+
+
+def email_is_verified(claims: Dict[str, Any], issuer: str) -> Optional[bool]:
+    """True or False when the provider says so, None when it does not.
+    Entra never sends email_verified. Its optional claim xms_edov says that the email belongs to a domain the company has
+    proven it owns. That counts only for the email claim itself (not for the sign-in name used when there is none) and
+    only from the company's own tenant, where nobody outside the company can choose the address."""
+    verified = claims.get("email_verified")
+    if isinstance(verified, bool):
+        return verified
+    tenant = _ENTRA_ISSUER.match(issuer)
+    if tenant and claims.get("email") and str(claims.get("tid", "")).lower() == tenant[1].lower():
+        if str(claims.get("xms_edov", "")).lower() in ("true", "1"):
+            return True
+    return None
+
+
 def validate_claims(claims: Dict[str, Any], *, issuer: str, client_id: str, nonce: str,
                     now: Optional[float] = None) -> Tuple[str, str]:
     """Checks that remain after the signature is verified. Returns (subject, email)."""
@@ -111,8 +131,7 @@ def identity_from_claims(claims: Dict[str, Any], **checks) -> Identity:
     raw = claims.get("groups")
     groups = tuple(str(g).strip().lower() for g in raw if str(g).strip()) if isinstance(raw, list) else ()
     overage = "groups" in (claims.get("_claim_names") or {})
-    verified = claims.get("email_verified")
-    return Identity(subject, email, groups, overage, verified if isinstance(verified, bool) else None)
+    return Identity(subject, email, groups, overage, email_is_verified(claims, checks["issuer"]))
 
 
 def parse_group_map(text: str) -> Dict[str, int]:

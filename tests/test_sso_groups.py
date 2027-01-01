@@ -162,3 +162,43 @@ def test_without_group_mapping_levels_stay_under_portal_control(monkeypatch):
     monkeypatch.setattr(config, "OIDC_GROUP_LEVELS", "")
     got = sso_accounts.sign_in(ident("anything"))
     assert got.level == 3 and [e[0] for e in w.events] == ["sso.link"]
+
+
+# ---------- Microsoft's way of confirming an email (xms_edov) ----------
+TENANT = "11111111-2222-3333-4444-555555555555"
+ENTRA = f"https://login.microsoftonline.com/{TENANT}/v2.0"
+
+
+@pytest.mark.parametrize("claims,issuer,expected", [
+    ({"xms_edov": True}, ENTRA, True),
+    ({"xms_edov": "1"}, ENTRA, True),
+    ({"xms_edov": False}, ENTRA, None),
+    ({}, ENTRA, None),
+    ({"xms_edov": True, "email_verified": False}, ENTRA, False),
+    ({"xms_edov": True, "email": None, "preferred_username": "a@b.test"}, ENTRA, None),
+    ({"xms_edov": True, "tid": "99999999-2222-3333-4444-555555555555"}, ENTRA, None),
+    ({"xms_edov": True}, "https://login.microsoftonline.com/common/v2.0", None),
+    ({"xms_edov": True}, ISS, None),
+    ({"email_verified": True}, ISS, True),
+])
+def test_when_an_email_counts_as_confirmed(claims, issuer, expected):
+    assert core.email_is_verified({"email": "a@b.test", "tid": TENANT, **claims}, issuer) is expected
+
+
+@pytest.mark.parametrize("edov", [True, None])
+def test_first_entra_sign_in_to_an_account_an_administrator_created(monkeypatch, edov):
+    import time
+    world = World(User("u1", "acme", "asha@acme.test", 1, True))
+    world.install(monkeypatch)
+    monkeypatch.setattr(config, "OIDC_ISSUER", ENTRA)
+    monkeypatch.setattr(config, "OIDC_GROUP_LEVELS", "")
+    monkeypatch.setattr(config, "OIDC_LINK_UNVERIFIED_EMAIL", False)
+    claims = {"iss": ENTRA, "aud": CID, "exp": time.time() + 99, "nonce": "n", "sub": "s1", "tid": TENANT,
+              "email": "asha@acme.test", "xms_edov": edov}
+    identity = core.identity_from_claims(claims, issuer=ENTRA, client_id=CID, nonce="n")
+    if edov:
+        assert sso_accounts.sign_in(identity).id == "u1" and world.linked == {"u1": "s1"}
+    else:
+        with pytest.raises(core.OidcError, match="xms_edov"):
+            sso_accounts.sign_in(identity)
+        assert not world.linked
