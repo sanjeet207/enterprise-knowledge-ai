@@ -68,6 +68,11 @@ def crowded(database):
         # price it as on a large one, so the first look uses the vector index on every machine, as in production.
         conn.execute("DROP INDEX idx_children_parent, idx_children_tenant")
         conn.execute(f"ALTER DATABASE {conn.info.dbname} SET seq_page_cost = 100")
+        # pgvector 1.0 keeps scanning past restricted passages by default, up to a limit. Older versions (0.8 and below) do
+        # not, and the limit can be reached, so test without it.
+        version = conn.execute("SELECT extversion FROM pg_extension WHERE extname = 'vector'").fetchone()[0]
+        if tuple(int(n) for n in version.split(".")[:2]) >= (0, 8):
+            conn.execute(f"ALTER DATABASE {conn.info.dbname} SET hnsw.iterative_scan = off")
     return question.astype("float32")
 
 
