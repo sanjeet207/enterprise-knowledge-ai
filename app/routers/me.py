@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app import config
 from app.security import get_current_user, session_age, verify_password
-from app.services import admin, governance, users, validation
+from app.services import admin, governance, lockout, users, validation
 from app.services.users import User
 
 router = APIRouter(prefix="/me", tags=["My data"])
@@ -28,11 +28,15 @@ class PasswordChange(BaseModel):
 
 
 def _require_password(user: User, password: str) -> None:
-    """A wrong password counts toward the same lockout as signing in, so a stolen session cannot guess it for free."""
+    """A wrong password counts toward the same lockout as signing in, so a stolen session cannot guess it for free:
+    once the account is locked, nothing is checked here either until the lock ends."""
+    if users.is_locked(user.email):
+        raise HTTPException(status_code=403, detail=f"Too many wrong passwords. Try again in {lockout.LOCK_MINUTES} minutes.")
     found = users.get_with_password_hash(user.email)
     if not found or not found[1] or not verify_password(password, found[1]):
         users.register_failure(user.email)
         raise HTTPException(status_code=403, detail="Incorrect password")
+    users.clear_failures(user.id)
 
 
 RECENT_SIGN_IN_SECONDS = 600

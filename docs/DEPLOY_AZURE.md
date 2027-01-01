@@ -101,7 +101,12 @@ az containerapp create -g eka-rg -n eka-api --environment eka-env \
   --env-vars JWT_SECRET=secretref:jwt DATABASE_URL=secretref:db \
              LLM_PROVIDER=groq GROQ_API_KEY=secretref:llmkey \
              LLM_MODEL=openai/gpt-oss-120b ANSWERER_QUICK_MODEL=openai/gpt-oss-20b \
+             HOSTED_LLM_MAX_LEVEL=1 TRUSTED_PROXY=true \
              APP_ENV=production
+# HOSTED_LLM_MAX_LEVEL is required: in production with a hosted model the server refuses to start without it. 1 sends only
+# level 1 text to the provider, so questions about higher-level or team documents are refused. Only for the fictional demo
+# data, to run the full evaluation: HOSTED_LLM_MAX_LEVEL=4 HOSTED_LLM_ALLOW_TEAM_DOCS=true.
+# TRUSTED_PROXY: Container Apps puts its own proxy in front; without this all visitors share one sign-in limit.
 # If the image pull is refused ("unauthorized"), grant the app's identity pull access:
 #   az role assignment create --assignee <principalId from: az containerapp show ... --query identity.principalId -o tsv> \
 #       --role AcrPull --scope $(az acr show -n <acrname> --query id -o tsv)
