@@ -1,3 +1,4 @@
+import threading
 from functools import lru_cache
 from typing import List, Dict, Any
 from flashrank import Ranker, RerankRequest
@@ -9,8 +10,16 @@ from app.services import model_cache
 MODEL_NAME = "ms-marco-MiniLM-L-12-v2"
 
 
-@lru_cache(maxsize=1)
+_load_lock = threading.Lock()
+
+
 def _get_ranker():
+    with _load_lock:  # searches run in several threads: the first two must not both load the model
+        return _load_ranker()
+
+
+@lru_cache(maxsize=1)
+def _load_ranker():
     return Ranker(model_name=MODEL_NAME, cache_dir=model_cache.prepare(model_cache.cache_dir(), MODEL_NAME))
 
 

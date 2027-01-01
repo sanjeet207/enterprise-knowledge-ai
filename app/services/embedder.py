@@ -6,6 +6,7 @@
 The number of values per text (EMBEDDING_DIM) must match the database column. After changing provider, model or
 dimension run `python -m scripts.reindex_embeddings`, which re-embeds the stored chunks (no re-upload needed).
 """
+import threading
 from functools import lru_cache
 from typing import List
 
@@ -36,8 +37,16 @@ def normalize(vectors) -> np.ndarray:
     return arr / norms
 
 
-@lru_cache(maxsize=1)
+_load_lock = threading.Lock()
+
+
 def _get_model():
+    with _load_lock:  # searches run in several threads: the first two must not both load the model
+        return _load_model()
+
+
+@lru_cache(maxsize=1)
+def _load_model():
     from sentence_transformers import SentenceTransformer
     return SentenceTransformer(config.EMBEDDING_MODEL)
 

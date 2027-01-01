@@ -5,6 +5,7 @@ from typing import Optional
 
 EMAIL = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 MIN_PASSWORD = 10
+MAX_PASSWORD_BYTES = 72  # bcrypt cannot hash more
 
 
 def clean_email(value: str) -> str:
@@ -17,8 +18,8 @@ def clean_email(value: str) -> str:
 def check_password(value: str) -> str:
     if len(value or "") < MIN_PASSWORD:
         raise ValueError(f"Password must be at least {MIN_PASSWORD} characters")
-    if len(value) > 128:
-        raise ValueError("Password is too long")
+    if len(value.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise ValueError(f"Password is too long: use at most {MAX_PASSWORD_BYTES} characters (accented letters and emoji count as more than one)")
     return value
 
 

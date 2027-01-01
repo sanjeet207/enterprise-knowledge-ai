@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app import config
 from app.schemas import NewTeam, NewUser, TeamMember, UserChange
 from app.security import require_admin
-from app.services import admin, admin_policy, validation
+from app.services import admin, admin_policy, validation, versions
 from app.services.users import User
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -113,7 +113,11 @@ def approve_document(document_id: UUID, user: User = Depends(require_admin)):
         raise HTTPException(status_code=404, detail="Document not found")
     if info["uploaded_by_id"] == user.id:
         raise HTTPException(status_code=409, detail="Another administrator must approve your own upload")
-    if not admin.approve_document(user.tenant_id, str(document_id)):
+    outcome = versions.publish(user.tenant_id, str(document_id), "pending")
+    if outcome == "replaced":
+        raise HTTPException(status_code=409, detail="Another version of this document went live after this one was uploaded. "
+                                                    "Reject this upload, then add it again as a new version of the live document.")
+    if outcome != "published":
         raise HTTPException(status_code=409, detail="This document is not waiting for approval")
     admin.record(user, "document.approve", info["title"] or str(document_id), {"document_id": str(document_id)})
     return {"status": "published"}

@@ -1,10 +1,12 @@
 import json
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.security import get_current_user, verify_password
+from app import config
+from app.security import get_current_user, session_age, verify_password
 from app.services import admin, governance, users, validation
 from app.services.users import User
 
@@ -14,7 +16,8 @@ router = APIRouter(prefix="/me", tags=["My data"])
 class EraseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    password: str = Field(..., max_length=128)
+    password: Optional[str] = Field(default=None, max_length=128, description="Your password, if you sign in with one")
+    confirm_email: Optional[str] = Field(default=None, max_length=254, description="Your email address, if you sign in with single sign-on only")
 
 
 class PasswordChange(BaseModel):
@@ -30,6 +33,21 @@ def _require_password(user: User, password: str) -> None:
     if not found or not found[1] or not verify_password(password, found[1]):
         users.register_failure(user.email)
         raise HTTPException(status_code=403, detail="Incorrect password")
+
+
+RECENT_SIGN_IN_SECONDS = 600
+
+
+def _confirm_erase(user: User, body: EraseRequest, age: float) -> None:
+    """The password, or for someone who has none (single sign-on only) a fresh sign-in plus their typed email address."""
+    found = users.get_with_password_hash(user.email)
+    if found and found[1] and config.PASSWORD_LOGIN_ENABLED:
+        _require_password(user, body.password or "")
+        return
+    if age > RECENT_SIGN_IN_SECONDS:
+        raise HTTPException(status_code=403, detail="Sign in again, then repeat this within 10 minutes")
+    if (body.confirm_email or "").strip().lower() != user.email.lower():
+        raise HTTPException(status_code=403, detail="Type your email address in confirm_email to confirm")
 
 
 @router.post("/password")
@@ -58,9 +76,10 @@ def export_my_data(user: User = Depends(get_current_user)):
 
 
 @router.post("/erase")
-def erase_my_data(body: EraseRequest, user: User = Depends(get_current_user)):
-    """Delete your conversations and remove your words from the audit log. Needs your password."""
-    _require_password(user, body.password)
+def erase_my_data(body: EraseRequest, user: User = Depends(get_current_user), age: float = Depends(session_age)):
+    """Delete your conversations and remove your words from the audit log. Needs your password, or
+    a recent sign-in and your email address if you only use single sign-on."""
+    _confirm_erase(user, body, age)
     result = governance.erase_user_data(user)
     admin.record(user, "privacy.erase", user.email, result)
     return {"status": "erased", **result}

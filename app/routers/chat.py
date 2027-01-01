@@ -62,17 +62,17 @@ async def _execute(payload: ChatRequest, user: User, conversation_id: Optional[s
     if question != payload.query:
         result["corrected_query"] = question
     if not conversation_id:
-        conversation_id = conversations.create(user, payload.query)
+        conversation_id = await asyncio.to_thread(conversations.create, user, payload.query)
     result["conversation_id"] = conversation_id
-    result["message_id"] = conversations.add_exchange(
-        conversation_id, payload.query, result.get("answer") or "", result["outcome"],
+    result["message_id"] = await asyncio.to_thread(
+        conversations.add_exchange, conversation_id, payload.query, result.get("answer") or "", result["outcome"],
         conversations.without_excerpts(result.get("sources")))
     return result
 
 
 @router.post("/query")
 async def rag_query(payload: ChatRequest, user: User = Depends(get_current_user)):
-    conversation_id, previous = _prepare(payload, user)
+    conversation_id, previous = await asyncio.to_thread(_prepare, payload, user)
     return await _execute(payload, user, conversation_id, previous)
 
 
@@ -84,7 +84,7 @@ def sse(event: str, data: dict) -> str:
 async def rag_stream(payload: ChatRequest, user: User = Depends(get_current_user)):
     """Same pipeline and same checks as /chat/query. Progress is sent as each step finishes (step name and time
     only), and the answer is sent once, after it has been verified. Unverified text is never streamed."""
-    conversation_id, previous = _prepare(payload, user)
+    conversation_id, previous = await asyncio.to_thread(_prepare, payload, user)
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue = asyncio.Queue()
 

@@ -54,4 +54,4 @@ def test_only_a_company_question_refusal_offers_a_request():
     from app.agents import orchestrator
     source = inspect.getsource(orchestrator)
     assert source.count('can_request_access') == 1  # never on the off-topic refusal
-    assert source.index('can_request_access') > source.index('return finish("refused", OFF_TOPIC')
+    assert source.index('can_request_access') > source.index('finish("refused", OFF_TOPIC')

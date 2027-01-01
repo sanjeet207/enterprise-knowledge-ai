@@ -56,6 +56,15 @@ def create_access_token(user_id: str) -> str:
     return jwt.encode(payload, config.JWT_SECRET, algorithm=config.JWT_ALGORITHM)
 
 
+def session_age(token: str = Depends(oauth2_scheme)) -> float:
+    """Seconds since this session signed in. Use next to get_current_user, which refuses a bad token."""
+    try:
+        issued_at = jwt.decode(token, config.JWT_SECRET, algorithms=[config.JWT_ALGORITHM])["iat"]
+    except (jwt.PyJWTError, KeyError):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+    return dt.datetime.now(dt.timezone.utc).timestamp() - issued_at
+
+
 # What a person with a temporary password may still do: see who they are, choose a password, sign out.
 PASSWORD_CHANGE_PATHS = ("/auth/me", "/me/password", "/auth/logout")
 
