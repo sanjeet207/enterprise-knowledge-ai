@@ -64,6 +64,10 @@ def crowded(database):
                         copy.write_row((i, "crowded", i, 0, "alpha beta", vector))
         conn.execute("CREATE INDEX idx_children_embedding ON child_chunks USING hnsw (embedding vector_cosine_ops)")
         conn.execute("ANALYZE")
+        # On a table this small either plan may look cheaper. Leave reading the whole table as the only exact route and
+        # price it as on a large one, so the first look uses the vector index on every machine, as in production.
+        conn.execute("DROP INDEX idx_children_parent, idx_children_tenant")
+        conn.execute(f"ALTER DATABASE {conn.info.dbname} SET seq_page_cost = 100")
     return question.astype("float32")
 
 
