@@ -42,19 +42,8 @@ pgvector==0.5.1
 protobuf==7.36.2
 psycopg==3.3.6
 psycopg-binary==3.3.6
-psycopg-pool==3.3.4
-#
-only
+psycopg-pool==3.3.4  # only used when DB_POOL_MAX is above 0
 pycparser==3.13
-tomlkit==0.15.3
-truststore==0.10.5
-typing-inspection==0.4.5
-used
-when
-DB_POOL_MAX
-is
-above
-0
 pypdf==7.4.2
 pydantic==2.7.1
 pydantic_core==2.18.2
@@ -78,10 +67,13 @@ starlette==1.11.2
 sympy==1.14.0
 threadpoolctl==3.7.0
 tokenizers==0.23.3
+tomlkit==0.15.3
 torch==2.14.1
 tqdm==4.70.1
 transformers==5.25.0
+truststore==0.10.5
 typer==0.27.2
+typing-inspection==0.4.5
 typing_extensions==4.16.0
 ujson==6.0.0
 urllib3==2.8.0
