@@ -98,13 +98,15 @@ def index_document(user: User, document_id: str, title: str, content: str, level
                 parent_content=item["parent_content"], child_chunks=item["child_chunks"],
                 classification_level=level, engagement_id=engagement_id, metadata=metadata, status="indexing",
             )
-        versions.promote(user.tenant_id, document_id, status)  # all chunks become visible together
+        # All chunks become visible together, and the version this replaces is archived in the same step.
+        if status != "published":
+            versions.promote(user.tenant_id, document_id, status)
+        elif versions.publish(user.tenant_id, document_id, "indexing") != "published":
+            raise IngestError(409, "The document this was meant to replace has changed or been removed in the meantime")
     except Exception:
         # Never leave half a document behind: remove what was written and report the failure.
         admin.delete_document(user.tenant_id, document_id)
         raise
-    if previous and status == "published":
-        versions.archive(user.tenant_id, previous["document_id"])
     admin.record(user, "document.upload", title, {"document_id": document_id, "level": level,
                                                   "engagement_id": engagement_id, "filename": filename, "status": status,
                                                   "supersedes": previous["document_id"] if previous else None})

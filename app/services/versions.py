@@ -47,10 +47,32 @@ def promote(tenant_id: str, document_id: str, status: str) -> int:
                             "AND status = 'indexing'", (status, tenant_id, document_id)).rowcount
 
 
-def archive(tenant_id: str, document_id: str) -> int:
+def publish(tenant_id: str, document_id: str, from_status: str) -> str:
+    """Make a document live and archive the version it replaces, in one transaction.
+
+    Returns "published", "missing" (nothing in `from_status`), or "replaced": another version of the same document
+    went live in the meantime, and publishing this one would leave two live versions."""
     with _connect() as conn:
-        return conn.execute("UPDATE parent_chunks SET status = 'archived' WHERE tenant_id = %s AND document_id = %s "
-                            "AND status = 'published'", (tenant_id, document_id)).rowcount
+        row = conn.execute("SELECT MAX(metadata->>'doc_key'), MAX(metadata->>'supersedes') FROM parent_chunks "
+                           "WHERE tenant_id = %s AND document_id = %s AND status = %s HAVING COUNT(*) > 0",
+                           (tenant_id, document_id, from_status)).fetchone()
+        if not row:
+            return "missing"
+        key, supersedes = row[0] or document_id, row[1]
+        # One at a time per document: two versions approved at the same moment must see each other.
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{tenant_id}:{key}",))
+        other = conn.execute(
+            "SELECT 1 FROM parent_chunks WHERE tenant_id = %s AND status = 'published' AND document_id <> %s "
+            "AND (metadata->>'doc_key' = %s OR document_id::text = %s) AND document_id::text IS DISTINCT FROM %s LIMIT 1",
+            (tenant_id, document_id, key, key, supersedes)).fetchone()
+        if other:
+            return "replaced"
+        done = conn.execute("UPDATE parent_chunks SET status = 'published' WHERE tenant_id = %s AND document_id = %s AND status = %s",
+                            (tenant_id, document_id, from_status)).rowcount
+        if done and supersedes:
+            conn.execute("UPDATE parent_chunks SET status = 'archived' WHERE tenant_id = %s AND document_id::text = %s "
+                         "AND status = 'published'", (tenant_id, supersedes))
+        return "published" if done else "missing"
 
 
 def readable_text(user: User, document_id: str) -> Optional[Dict[str, Any]]:

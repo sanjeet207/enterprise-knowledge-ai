@@ -4,6 +4,7 @@ Permissions: there is no separate path to documents. Every research question goe
 SQL-filtered retriever as a normal chat question, as the same user, so the assistant can never read more than the person can.
 A step that finds nothing is reported as an evidence gap. Nothing the models write is shown unless code has checked it.
 """
+import asyncio
 import time
 from typing import Any, Dict, List
 
@@ -74,7 +75,7 @@ async def run_research(user, request: str, retriever, budget: float = BUDGET_SEC
         "status": "draft", "elapsed_s": round(time.perf_counter() - started, 1), "steps": steps,
     }
     outcome = "report" if sections and not gaps else "report_partial"
-    audit.log_event(user, "[research] " + request, outcome, None, report["sources"], summary, None,
-                    int((time.perf_counter() - started) * 1000), None, steps)
+    await asyncio.to_thread(audit.log_event, user, "[research] " + request, outcome, None, report["sources"], summary, None,
+                            int((time.perf_counter() - started) * 1000), None, steps)
     metrics.inc("research_reports_total", outcome=outcome)
     return report

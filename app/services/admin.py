@@ -69,18 +69,6 @@ def document_info(tenant_id: str, document_id: str) -> Optional[Dict[str, Any]]:
     return {"title": row[0], "uploaded_by_id": row[1]} if row else None
 
 
-def approve_document(tenant_id: str, document_id: str) -> int:
-    with _connect() as conn:
-        cur = conn.execute("UPDATE parent_chunks SET status = 'published' WHERE tenant_id = %s AND document_id = %s AND status = 'pending'",
-                           (tenant_id, document_id))
-        approved = cur.rowcount
-        if approved:  # a new version replaces the one it supersedes
-            conn.execute("UPDATE parent_chunks SET status = 'archived' WHERE tenant_id = %s AND status = 'published' "
-                         "AND document_id::text = (SELECT MAX(metadata->>'supersedes') FROM parent_chunks WHERE tenant_id = %s AND document_id = %s)",
-                         (tenant_id, tenant_id, document_id))
-        return approved
-
-
 def delete_document(tenant_id: str, document_id: str) -> int:
     with _connect() as conn:
         cur = conn.execute("DELETE FROM parent_chunks WHERE tenant_id = %s AND document_id = %s", (tenant_id, document_id))

@@ -177,7 +177,7 @@ Optional OpenID Connect login (authorization code flow with PKCE, state and nonc
 ### Operations and privacy
 
 - **Observability:** every request gets an id (`X-Request-ID`, kept if the caller sends a safe one) and writes one JSON log line with route, status and timing, never names, emails or questions. `GET /ready` checks the database for container probes. `GET /metrics` (Prometheus text: request counts, latency histograms, answer outcomes) is **off** unless `METRICS_TOKEN` is set, then it needs that bearer token.
-- **Personal data:** `My data` downloads everything held about you as JSON. `POST /me/erase` (needs your password) deletes your conversations and scrubs your questions and answers from the audit log; the audit rows stay as counts (time, outcome, timing) so accountability and usage statistics survive.
+- **Personal data:** `My data` downloads everything held about you as JSON. `POST /me/erase` (needs your password, or for single-sign-on-only accounts a sign-in within the last 10 minutes and your email address in `confirm_email`) deletes your conversations and scrubs your questions and answers from the audit log; the audit rows stay as counts (time, outcome, timing) so accountability and usage statistics survive.
 - **Retention:** `python -m scripts.purge_retention` removes audit rows and conversations older than `RETENTION_DAYS` (default 365, minimum 30). Run it daily from cron or an Azure scheduled job.
 - **Review dates:** an upload can carry a review-by date; overdue documents are flagged and counted in the administrator insights.
 

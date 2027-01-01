@@ -1,3 +1,4 @@
+import asyncio
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -24,7 +25,7 @@ class ResearchRequest(BaseModel):
 @router.post("")
 async def create_report(body: ResearchRequest, user: User = Depends(get_current_user)):
     """Prepare a cited report from documents you may read. Takes a minute or two; the result is a draft to review."""
-    if not limiter.allow(user.id):
+    if not await asyncio.to_thread(limiter.allow, user.id):
         raise HTTPException(status_code=429, detail="You have requested several reports recently. Please wait a few minutes.",
                             headers={"Retry-After": "300"})
     try:
@@ -33,7 +34,7 @@ async def create_report(body: ResearchRequest, user: User = Depends(get_current_
         raise HTTPException(status_code=422, detail=str(exc))
     except LLMUnavailable:
         raise HTTPException(status_code=503, detail="The answer service is unavailable. Try again shortly.")
-    report["id"] = reports.save(user, report["request"], report)
+    report["id"] = await asyncio.to_thread(reports.save, user, report["request"], report)
     return report
 
 

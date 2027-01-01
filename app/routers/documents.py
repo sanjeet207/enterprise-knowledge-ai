@@ -1,4 +1,6 @@
+import asyncio
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 from uuid import UUID
 
@@ -193,19 +195,31 @@ def document_versions(document_id: UUID, user: User = Depends(get_current_user))
     return {"versions": history}
 
 
-@router.post("/compare")
-async def compare_documents(body: CompareRequest, user: User = Depends(get_current_user)):
-    """Compare two documents you may read. The changes are found by code; the summary is checked against them."""
+_compare_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="compare")  # its own threads: long comparisons never use up the ones searches need
+
+
+def _compare(user: User, document_a: str, document_b: str):
+    """The blocking part of a comparison: the limit, both documents and the differences."""
     from app.routers.chat import limiter
     if not limiter.allow(user.id):
         raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment.", headers={"Retry-After": "60"})
-    a = versions.readable_text(user, str(body.document_a))
-    b = versions.readable_text(user, str(body.document_b))
+    a = versions.readable_text(user, document_a)
+    b = versions.readable_text(user, document_b)
     if a is None or b is None:
         raise HTTPException(status_code=404, detail="Document not found")
-    result = compare.diff(a["text"], b["text"])
+    try:
+        result = compare.diff(a["text"], b["text"])
+    except compare.TooLarge as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return a, b, result, [versions.info(user.tenant_id, d) or {} for d in (document_a, document_b)]
+
+
+@router.post("/compare")
+async def compare_documents(body: CompareRequest, user: User = Depends(get_current_user)):
+    """Compare two documents you may read. The changes are found by code; the summary is checked against them."""
+    a, b, result, metas = await asyncio.get_running_loop().run_in_executor(
+        _compare_pool, _compare, user, str(body.document_a), str(body.document_b))
     summary, note = None, None
-    metas = [versions.info(user.tenant_id, str(d)) or {} for d in (body.document_a, body.document_b)]
     may_summarise = all(egress.allowed(m.get("level"), m.get("engagement_id")) for m in metas)
     if result["changes"] and not may_summarise:
         note = "A written summary is switched off for documents this sensitive while a hosted model is in use. The list of changes below is complete."

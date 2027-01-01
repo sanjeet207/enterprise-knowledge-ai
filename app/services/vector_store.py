@@ -7,6 +7,9 @@ from psycopg.types.json import Jsonb
 from app.config import DATABASE_URL, EMBEDDING_DIM
 from app.services.embedder import embed_texts
 
+VECTOR_CANDIDATES = 20  # the LIMIT of vector_search below
+
+
 class VectorStoreService:
     @contextmanager
     def _connect(self):
@@ -90,6 +93,7 @@ class VectorStoreService:
                 """
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_children_tenant ON child_chunks (tenant_id)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_children_parent ON child_chunks (parent_id)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_children_fts ON child_chunks USING gin (fts_content)")
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_children_embedding "
@@ -168,7 +172,8 @@ class VectorStoreService:
             FULL OUTER JOIN text_search t ON v.child_id = t.child_id
         )
         SELECT p.id, p.document_id, p.content AS parent_content, p.metadata,
-               MAX(f.rrf_score) AS score, p.classification_level, p.engagement_id
+               MAX(f.rrf_score) AS score, p.classification_level, p.engagement_id,
+               (SELECT COUNT(*) FROM vector_search) AS vector_hits
         FROM fused_scores f
         JOIN parent_chunks p ON f.parent_id = p.id
         GROUP BY p.id, p.document_id, p.content, p.metadata, p.classification_level, p.engagement_id
@@ -182,17 +187,22 @@ class VectorStoreService:
         query_embedding = embed_texts([query], kind="query")[0]
         sql_secure_rrf = self.SECURE_RRF_SQL
 
+        params = (
+            tenant_id, user_level, user_id,
+            query_embedding, tenant_id, query_embedding,
+            query, tenant_id, query,
+            k_rrf, k_rrf,
+            top_k
+        )
         with self._connect() as conn:
-            rows = conn.execute(
-                sql_secure_rrf,
-                (
-                    tenant_id, user_level, user_id,
-                    query_embedding, tenant_id, query_embedding,
-                    query, tenant_id, query,
-                    k_rrf, k_rrf,
-                    top_k
-                ),
-            ).fetchall()
+            conn.execute("SET LOCAL hnsw.ef_search = 100")
+            rows = conn.execute(sql_secure_rrf, params).fetchall()
+            # The vector index finds the nearest passages first and the access rule is applied to those. When most of
+            # them are restricted, few or none are left although readable passages exist further away. Run the same
+            # statement again without the index: it then ranks every passage this person may read.
+            if (rows[0][7] if rows else 0) < VECTOR_CANDIDATES:
+                conn.execute("SET LOCAL enable_indexscan = off")
+                rows = conn.execute(sql_secure_rrf, params).fetchall()
 
         return [
             {
